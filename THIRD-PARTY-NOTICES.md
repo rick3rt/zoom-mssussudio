@@ -89,9 +89,13 @@ files from it. What it does use, with thanks to tongatron:
 
 - the 0.925 factor that scales the zoom-zt2 DSP figures to the Handy Guitar
   Lab "Processor" meter, which they measured on an MS-60B+;
-- notes on the PTCF format from its `docs/zptc-reverse-engineering.md`.
+- notes on the PTCF format from its `docs/zptc-reverse-engineering.md`;
+- its extract of ZOOM's MS-70CDR+ effect list, read to check the facts in
+  `js/effect-help.js` (what an effect was modeled on, what a parameter does).
+  The descriptions there are written for this project; no text is copied.
 
 ## ZOOM
 
 Not affiliated with ZOOM Corporation. ZOOM and MultiStomp are trademarks of
-ZOOM Corporation. The SysEx protocol is undocumented by ZOOM.
+ZOOM Corporation. Other product names in the effect descriptions are
+trademarks of their owners, named only to say what an effect was modeled on. The SysEx protocol is undocumented by ZOOM.
