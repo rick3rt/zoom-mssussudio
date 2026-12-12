@@ -18,6 +18,10 @@ protocol is undocumented and was reverse-engineered by others (see
   Turning the effect selector on the pedal moves the marker in the editor too.
 - Build patches: add effects from a searchable library of all 150 effects,
   remove them, and watch an estimate of the DSP load.
+- Look up what an effect does: hover an effect or a knob for a short note.
+  Double-click an effect (or press its ?) for its full description and every
+  parameter, with its knobs beside the text. The library shows the same for
+  the effect under the cursor.
 - See line selector routing in the signal path: effects that the signal
   never reaches are hatched and marked as skipped.
 - Duplicate a patch into an empty memory.
@@ -60,12 +64,28 @@ The bar at the top holds the connection keys and the four pages:
   ADD EFFECT button, every effect gets DELETE (click it twice).
 - **Bank**: all memories with their effects. Click to load, double-click to
   load and open the editor.
-- **Utility**: backup, restore, a local archive of backups, device details
-  and a MIDI log.
+- **Utility**: backup, restore, a local archive of backups, device details,
+  the keyboard shortcuts and a MIDI log.
 
 Knobs: drag up and down, hold Shift for fine steps, scroll for single steps,
 double-click to reset. Drag an effect's header sideways to move it, click the
-header to show it on the pedal.
+header to show it on the pedal. Double-click anywhere else on an effect to
+show it on the pedal and open its info window.
+
+### Keyboard shortcuts
+
+| Key | Does |
+|---|---|
+| 1 to 4 | Go to Patch, Build, Bank or Utility |
+| ↑ ↓ | Next or previous memory (loads once you let go, like the encoder) |
+| ← → | Previous or next effect of the current patch, shown on the pedal |
+| Space | Turn the effect shown on the pedal on or off |
+| Delete | Delete the effect shown on the pedal (press it twice) |
+
+← →, Space and Delete work on the Patch and Build pages, the others on every
+page. None of them work while you type a name or have a dialog open. A knob
+you reach with Tab takes the arrow keys itself, and a button you reach with
+Tab takes Space; Tab away to use them for the shortcuts again.
 
 ### When are changes saved?
 
@@ -164,8 +184,9 @@ pedals and shared it:
 - [zoom-zt2](https://github.com/mungewell/zoom-zt2) by mungewell (MIT): the
   SysEx framing and the per-effect DSP figures.
 - [ZOOM-MultiStomp-Patch-Studio](https://github.com/tongatron/ZOOM-MultiStomp-Patch-Studio)
-  by tongatron: notes on the patch format and the DSP calibration factor. No
-  code from it is used.
+  by tongatron: notes on the patch format, the DSP calibration factor, and
+  the extract of ZOOM's effect list that the effect descriptions were checked
+  against. No code or text from it is used.
 
 Their license notices are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
