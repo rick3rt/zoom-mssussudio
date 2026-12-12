@@ -811,8 +811,10 @@ button.slot:focus-visible { outline: 1px solid var(--olive-hi); outline-offset: 
 
 .grid--fill { flex: 1; min-height: 0; }
 .grid--fill .grid__row { flex: 1; min-height: 0; grid-template-columns: repeat(var(--cols, 10), minmax(0, 1fr)); }
-.grid--fill .cell { height: auto; min-height: 0; overflow: hidden; gap: 5px; padding: 7px 9px 8px; }
-.grid--fill .cell__name { font-size: 12px; }
+.grid--fill .cell { height: auto; min-height: 0; overflow: hidden; gap: 5px; padding: 7px 9px 8px; container-type: size; }
+/* the name keeps whole lines: two where the cell has room (100 memories on a short window: one) */
+.grid--fill .cell__name { font-size: 12px; flex: none; }
+@container (max-height: 43px) { .grid--fill .cell__name { -webkit-line-clamp: 1; } }
 .cell__fx { display: flex; flex-direction: column; gap: 1px; min-height: 0; overflow: hidden; font: 400 9.5px/1.3 var(--f-mono); letter-spacing: 0.03em; color: var(--cream-dim); }
 .cell__fx span { flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cell__fx .is-off { color: rgba(154,147,126,0.45); text-decoration: line-through; }
