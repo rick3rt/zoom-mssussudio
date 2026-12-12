@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "description": "Browser dashboard for the ZOOM MS-70CDR+: patch editing, backup and restore over Web MIDI",
+  "license": "MIT",
   "scripts": {
     "start": "python3 tools/serve.py 8070",
     "test": "node --test"

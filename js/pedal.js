@@ -2,7 +2,10 @@
 //
 // Every ZOOM command is F0 52 00 <device> <command…> F7, where <device> is the
 // family byte from the identity reply (0x6E for the Plus series). Commands and
-// replies are from zoom-explorer's README (thammer, MIT) and zoom-zt2 (mungewell, MIT):
+// replies were reverse-engineered by zoom-explorer (Thomas Hammer, MIT,
+// https://github.com/thammer/zoom-explorer) and zoom-zt2 (mungewell, MIT,
+// https://github.com/mungewell/zoom-zt2); this file follows their notes.
+// Full notices in THIRD-PARTY-NOTICES.md.
 //
 //   7E 7F 06 01          identity request      → 7E xx 06 02 52 <family 2> <model 2> <version 4>
 //   50 / 51              parameter edit on/off → 00 00

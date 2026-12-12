@@ -1,6 +1,14 @@
 // Reader/writer for the PTCF patch format used by the ZOOM MS Plus pedals.
-// Layout from ZOOM-MultiStomp-Patch-Studio docs/zptc-reverse-engineering.md and
-// zoom-explorer src/ZoomPatch.ts:
+//
+// Portions are ported from zoom-explorer src/ZoomPatch.ts: the EDTB parameter
+// widths, the PRM2 slot masks and edit-slot pattern (effectSlotToPrm2BitPattern),
+// and the rules for moving, adding and deleting effects.
+// MIT License, Copyright (c) 2024-2025 Thomas Hammer. https://github.com/thammer/zoom-explorer
+// Full notice in THIRD-PARTY-NOTICES.md.
+// Format notes also from ZOOM-MultiStomp-Patch-Studio (tongatron),
+// docs/zptc-reverse-engineering.md: https://github.com/tongatron/ZOOM-MultiStomp-Patch-Studio
+//
+// Layout:
 //
 //   0x00 "PTCF"   0x04 u32 size   0x08 u32 version   0x0C u32 slot count
 //   0x10 10 bytes target mask / metadata
@@ -14,6 +22,7 @@
 
 import { effectName } from './effects-ms70cdrp.js';
 
+// from zoom-explorer ZoomPatch.ts (MIT, Thomas Hammer)
 export const PARAM_WIDTHS = [12, 12, 12, 12, 12, 8, 8, 8, 12, 8, 8, 8, 12, 8, 8, 8, 1, 1, 1];
 const ENTRY = 24;
 
@@ -179,6 +188,7 @@ const PRM2_MASKS = {
 const PRM2_EDIT_SLOT = [[10, 5, 3]];
 const PRM2_PATTERN = 0b101010000110010000100000;
 // bytes 11–12 hold a fixed pattern that depends on the edited slot and the slot count
+// (port of zoom-explorer ZoomPatch.effectSlotToPrm2BitPattern, MIT, Thomas Hammer)
 const editPattern = (slot, total) => ((PRM2_PATTERN & (0xffffff >> (4 * (6 - total)))) >> ((slot + 1) * 4)) & 0xffff;
 
 function readBits(buf, parts) {

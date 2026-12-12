@@ -1,6 +1,8 @@
 // Low-level SysEx helpers for ZOOM MS Plus pedals.
-// 7-bit packing and CRC32 framing as documented by zoom-zt2 (mungewell, MIT)
-// and zoom-explorer (thammer, MIT). Not documented or supported by ZOOM.
+// 7-bit packing and CRC32 framing as documented by zoom-zt2 (mungewell, MIT,
+// https://github.com/mungewell/zoom-zt2) and zoom-explorer (Thomas Hammer, MIT,
+// https://github.com/thammer/zoom-explorer). Full notices in THIRD-PARTY-NOTICES.md.
+// Not documented or supported by ZOOM.
 
 export const hex = (bytes) =>
   Array.from(bytes, (b) => b.toString(16).padStart(2, '0').toUpperCase()).join(' ');
