@@ -1,112 +1,176 @@
 # MSSUSSUDIO
 
-Browser dashboard for the ZOOM MS-70CDR+ (firmware 1.20), talking to the pedal
-over Web MIDI + SysEx. No build step, no dependencies.
+A patch editor for the ZOOM MS-70CDR+ that runs in your browser. It talks to
+the pedal over USB with Web MIDI, has no build step and no dependencies.
 
-## Run
+![The patch page, connected to an MS-70CDR+](docs/patch.png)
 
-```bash
-cd zoom-mssussudio
-python3 tools/serve.py        # or: npm start
-```
+This is an unofficial tool, not made or endorsed by ZOOM. The pedal's SysEx
+protocol is undocumented and was reverse-engineered by others (see
+[Credits](#credits)). Back up your patches before you edit them.
 
-Open http://localhost:8070 in **Chrome, Chromium or Edge**. Web MIDI with
-SysEx needs a secure context, and `localhost` counts. Firefox and Safari won't
-work. Close Zoom's own editor (or any other app) that holds the pedal's MIDI
-port, then press **CONNECT** and allow MIDI access.
+## Features
 
-**SIMULATE** starts a built-in fake MS-70CDR+ that speaks the same protocol,
-so you can try everything without the pedal.
+- Browse the pedal's memories and load one with a click.
+- Edit parameters live: every knob change goes straight to the pedal.
+- Switch effects on and off, rename a patch, drag effects into a new order.
+- Click an effect in the signal chain to bring it up on the pedal's display.
+  Turning the effect selector on the pedal moves the marker in the editor too.
+- Build patches: add effects from a searchable library of all 150 effects,
+  remove them, and watch an estimate of the DSP load.
+- See line selector routing in the signal path: effects that the signal
+  never reaches are hatched and marked as skipped.
+- Duplicate a patch into an empty memory.
+- Back up every memory to a JSON file, and restore from it. Each memory written
+  is read back and compared.
+- Try it without a pedal: SIMULATE starts a fake MS-70CDR+ that speaks the
+  same protocol.
 
-## What it does (v0.4)
-
-The top bar stays put: connection keys, status, MIDI lamps, and on the right
-the page keys **PATCH**, **BUILD**, **BANK** and **UTILITY**. CONNECT and
-SIMULATE light up while in use; click the lit one again to let go of the pedal. Each page fills the window;
-the page itself never scrolls (long lists scroll inside their panel).
-
-| Page | |
+| Build | Bank |
 |---|---|
-| Patch | **01** current memory: 7-segment number, the patch name (click it to type a new one, Enter sets it, Esc undoes), DUPLICATE into an empty memory (the copy is then loaded), encoder / PREV / NEXT, and the signal path IN → 6 slots → OUT (click an effect to switch it on/off). **02** editor: the effects side by side across the full width, each with its on/off switch at top right and its parameters as a column of knobs (60 px knobs; a column with more parameters than fit shrinks its own knobs, and on very short windows switches to one-line rows); drag an effect's header sideways to move it |
-| Build | The Patch page with the editor as builder: every empty slot has **ADD EFFECT**, which opens the effect library (all 150 effects grouped by category, with search; type, ↑↓, Enter); **DELETE** under each on/off switch removes that effect (click twice). New effects start at their default settings and go after the last one; drag them into place. A **DSP** meter in the builder head shows the estimated load of the patch (amber above 90%, rust and OVER above 100%), each effect shows its own share, the library shows every effect's load and dims the ones that no longer fit, and adding one that would go over 100% asks first |
-| Bank | All memories filling the page, with name and effect list (as many effects as fit, then "+N MORE"); click one to load it, double-click to load it and open the editor |
-| Utility | Backup (export `.json`), import a backup for restore, local archive, restore with safety cover, system details, MIDI log |
+| ![The build page with the effect library buttons and DSP meter](docs/build.png) | ![The bank page with all 100 memories](docs/bank.png) |
 
-Knobs: drag up/down (or left/right), hold Shift for fine steps, scroll for one
-step, double-click for the default value, or use the arrow keys. Edits go to the
-pedal's edit buffer live, like turning its own knobs; store them on the pedal
-(or with auto-save on). Knob turns on the pedal show up in the editor.
+## Getting started
 
-Renaming, moving, adding and deleting effects send the whole patch to the
-edit buffer (SysEx `28`, as zoom-explorer does) and read it back to check.
-Nothing is stored until you save on the pedal. Moving an effect also moves its
-PRM2 slot flags (line selector, BPM, preamp, edited slot); adding or deleting
-one changes the slot count, the ID list and the EDTB block, and recomputes
-those flags (zoom-explorer `addEffectInSlot` / `deleteEffectInSlot`).
-
-**DSP load** is an estimate: the per-effect percentages zoom-zt2 read from the
-effect files, scaled by 0.925 as Patch Studio does to match the Handy Guitar
-Lab "Processor" meter (calibrated on an MS-60B+, not checked on the
-MS-70CDR+). Every effect in the chain counts, on or off. Above 100% the pedal
-shows PROCESS OVERFLOW.
-
-**LINE SELECTOR:** while it is OFF it sends its input straight to the outputs
-(ZOOM effect list), so every effect after it is skipped. The signal path and
-the editor show that with a bypass line to OUT and hatched, "SKIPPED" effects.
-
-**Duplicate** copies the current patch (as it sounds now, unsaved edits
-included) into a memory named "Empty". The target is read again first, to be
-sure it is still empty, and the copy is read back and compared. Only a
-verified copy is loaded.
-
-Restore safety: before writing, the app reads all memories into an automatic
-"Before restore" snapshot in the local archive. Every written memory is read
-back and compared byte for byte.
-
-## Backup format
-
-Plain JSON (`format: "mssussudio-backup"`, `version: 1`): device info, memory
-geometry, and per memory the name, a CRC32 and the full raw memory as base64.
-See `js/backup.js`.
-
-## Code
-
-```
-js/sysex.js     7-bit packing, CRC32 framing
-js/pedal.js     SysEx protocol (identify, read/write memory, select, edit buffer read/write) + Web MIDI transport
-js/ptcf.js      PTCF patch reader/writer (name, effects, on/off, parameters, rename, reorder, add/delete)
-js/effects-ms70cdrp.js  effect names + parameters (generated, see below)
-js/sim.js       simulated pedal
-js/backup.js    backup files and local archive
-js/ui.js        7-segment display, encoder, parameter knob, meter, dialog
-js/library.js   effect library popup (categories, search, DSP per effect)
-js/dsp-ms70cdrp.js  estimated DSP load per effect (generated, see below)
-js/app.js       the dashboard
-tools/serve.py  local web server that disables browser caching
-```
-
-Tests (protocol against the simulator): `node --test`
-
-`js/effects-ms70cdrp.js` is generated from zoom-explorer's
-`zoom-effect-mappings-ms70cdrp.json` (1.5 MB → 36 KB, value lists packed):
+You need a Chromium-based browser (Chrome, Chromium or Edge; other browsers
+are untested) and Python 3 for the local web server.
 
 ```bash
-python3 -I tools/build-effect-data.py ../inspiration/zoom-explorer/public/zoom-effect-mappings-ms70cdrp.json > js/effects-ms70cdrp.js
+git clone https://github.com/rick3rt/zoom-mssussudio.git
+cd zoom-mssussudio
+python3 tools/serve.py
 ```
 
-`js/dsp-ms70cdrp.js` is generated from Patch Studio's MS-70CDR+ firmware table
-(DSP figures from zoom-zt2):
+Then open http://localhost:8070, connect the pedal over USB and press
+CONNECT. The browser asks for MIDI access. Close ZOOM Handy Guitar Lab or
+anything else that holds the pedal's MIDI port first.
+
+Web MIDI with SysEx only works in a secure context, and `localhost` counts.
+`tools/serve.py` is a plain static server that turns off caching. Any other
+static server works too (`npm start` runs the same script).
+
+## Usage
+
+The bar at the top holds the connection keys and the four pages:
+
+- **Patch**: the current memory, its signal chain and the editor. Click the
+  name to rename it (Enter sets it, Esc undoes). Turn the encoder or use
+  PREV / NEXT to pick another memory.
+- **Build**: the same page with the editor in builder mode. Empty slots get an
+  ADD EFFECT button, every effect gets DELETE (click it twice).
+- **Bank**: all memories with their effects. Click to load, double-click to
+  load and open the editor.
+- **Utility**: backup, restore, a local archive of backups, device details
+  and a MIDI log.
+
+Knobs: drag up and down, hold Shift for fine steps, scroll for single steps,
+double-click to reset. Drag an effect's header sideways to move it, click the
+header to show it on the pedal.
+
+### When are changes saved?
+
+Edits go to the pedal's edit buffer, just like turning its own knobs. What
+happens next depends on the pedal's AUTO SAVE setting. With AUTO SAVE on, the
+pedal stores the current memory a few seconds after every change, including
+changes made from the browser. With it off, nothing is kept until you save on
+the pedal.
+
+### Line selector
+
+A LINE SELECTOR that is off sends its input straight to the outputs; when it
+is on, the signal goes on to the next effect. Effects after a line selector
+that is off are not heard, and the signal path shows the bypass to OUT.
+
+ZOOM's manual allows one line selector per patch, but a patch can hold more.
+In that case every line selector that is off forks to OUT. The first one takes
+the signal, so forks further down are drawn dashed: no signal reaches them.
+
+### DSP meter
+
+The DSP load is an estimate. The per-effect figures come from zoom-zt2, scaled
+by 0.925 to match the Handy Guitar Lab "Processor" meter. That factor was
+measured on an MS-60B+, not on the MS-70CDR+. Every effect in the chain counts,
+whether it is on or not. Above 100% the pedal shows PROCESS OVERFLOW.
+
+## Status
+
+Developed against an MS-70CDR+ running firmware 1.20.
+
+Tested on the pedal: connecting, reading all memories and the edit buffer, and
+selecting the effect on the display. Everything else that writes to the pedal
+(parameter edits, rename, reorder, adding and deleting effects, duplicate,
+restore) has so far only been tested against the built-in simulator. Keep a
+backup, and please open an issue if something does not behave.
+
+Other MS Plus pedals use the same protocol but different effect tables. They
+are detected but not supported: effect names will be wrong.
+
+## How it works
+
+Every ZOOM command is a SysEx message `F0 52 00 6E … F7`. The app switches the
+pedal into editor mode, reads the memory layout, reads each memory (PTCF
+patches, see `js/ptcf.js`) and the current edit buffer. Knob turns are single
+value messages (`64 20 00 <slot> <param> <value>`). Renaming, moving, adding
+and deleting effects change the whole patch, send it to the edit buffer and
+read it back to check the result. Moving an effect also moves the slot flags in
+the patch's PRM2 block (line selector, BPM, preamp, displayed effect).
+
+Backups are plain JSON (`format: "mssussudio-backup"`): device info, memory
+layout, and for each memory its name, a CRC32 and the raw bytes as base64. See
+`js/backup.js`.
+
+## Development
+
+```
+js/app.js              the dashboard
+js/pedal.js            SysEx protocol and Web MIDI transport
+js/ptcf.js             patch reader and writer
+js/sysex.js            7-bit packing and CRC32 framing
+js/sim.js              simulated pedal
+js/backup.js           backup files and local archive
+js/library.js          effect library popup
+js/ui.js               7-segment display, encoder, knobs, meter, dialog
+js/effects-ms70cdrp.js effect names and parameters (generated)
+js/dsp-ms70cdrp.js     DSP load per effect (generated)
+tools/serve.py         local web server without caching
+```
+
+The tests run the protocol code against the simulator:
 
 ```bash
-python3 -I tools/build-dsp-data.py ../inspiration/ZOOM-MultiStomp-Patch-Studio/dist/ms-70cdr/firmware-data.js > js/dsp-ms70cdrp.js
+node --test
+```
+
+The two data files are generated from upstream projects. To rebuild them:
+
+```bash
+curl -LO https://raw.githubusercontent.com/thammer/zoom-explorer/main/public/zoom-effect-mappings-ms70cdrp.json
+python3 -I tools/build-effect-data.py zoom-effect-mappings-ms70cdrp.json > js/effects-ms70cdrp.js
+```
+
+```bash
+curl -LO https://raw.githubusercontent.com/mungewell/zoom-zt2/master/zoom_fx_ms-plus/ms-70cdrp/effects_sort.txt
+python3 -I tools/build-dsp-data.py effects_sort.txt > js/dsp-ms70cdrp.js
 ```
 
 ## Credits
 
-The SysEx protocol is undocumented by ZOOM and was reverse-engineered by the
-community: [zoom-zt2](https://github.com/mungewell/zoom-zt2) (mungewell, MIT; also
-the per-effect DSP figures),
-[zoom-explorer](https://github.com/thammer/zoom-explorer) (Thomas Hammer, MIT; also
-the MS-70CDR+ effect and parameter tables) and
-[ZOOM-MultiStomp-Patch-Studio](https://github.com/tongatron/ZOOM-MultiStomp-Patch-Studio)
-(PTCF format notes, the DSP calibration factor).
+This project builds on the work of people who reverse-engineered ZOOM's
+pedals and shared it:
+
+- [zoom-explorer](https://github.com/thammer/zoom-explorer) by Thomas Hammer
+  (MIT): the MS-70CDR+ effect and parameter tables, most of the MS Plus SysEx
+  protocol, and the PTCF/PRM2 details that `js/ptcf.js` ports.
+- [zoom-zt2](https://github.com/mungewell/zoom-zt2) by mungewell (MIT): the
+  SysEx framing and the per-effect DSP figures.
+- [ZOOM-MultiStomp-Patch-Studio](https://github.com/tongatron/ZOOM-MultiStomp-Patch-Studio)
+  by tongatron: notes on the patch format and the DSP calibration factor. No
+  code from it is used.
+
+Their license notices are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+## License
+
+MIT, see [LICENSE](LICENSE). Parts derived from zoom-explorer and zoom-zt2
+keep their own MIT notices, listed in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
