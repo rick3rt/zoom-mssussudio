@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pack, unpack, crc32, crcToSysex, crcFromSysex, sameBytes } from '../js/sysex.js';
 import { parsePatch, buildPatch, decodeEntry, encodeEntry, withEffectValue, withName, withOrder, prm2Info, isEmptyPatch, withEffectAdded, withEffectRemoved, MAX_EFFECTS, PARAM_WIDTHS } from '../js/ptcf.js';
-import { effectInfo } from '../js/effects-ms70cdrp.js';
+import { effectInfo, EFFECT_IDS, effectName } from '../js/effects-ms70cdrp.js';
+import { dspOf } from '../js/dsp-ms70cdrp.js';
 import { Pedal } from '../js/pedal.js';
 import { createSimTransport } from '../js/sim.js';
 import { createBackup, readBackup } from '../js/backup.js';
@@ -269,4 +270,12 @@ test('a built patch goes through the edit buffer', async () => {
   const back = parsePatch((await pedal.readCurrent()).bytes);
   assert.equal(back.effects.length, n + 1);
   assert.equal(back.effects.at(-1).name, 'Chorus');
+});
+
+test('DSP table covers the effect list', () => {
+  const missing = EFFECT_IDS.filter((id) => dspOf(id) == null).map(effectName);
+  assert.deepEqual(missing, ['BPM'], 'only the BPM pseudo-effect has no figure');
+  for (const id of EFFECT_IDS) if (dspOf(id) != null) assert.ok(dspOf(id) > 0 && dspOf(id) < 60, effectName(id));
+  assert.equal(dspOf(0x06000011), 6.26, 'Chorus: 6.77 × 0.925');
+  assert.equal(dspOf(0), null);
 });

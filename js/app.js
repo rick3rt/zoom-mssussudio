@@ -11,6 +11,7 @@ import { hex, sameBytes } from './sysex.js';
 import * as store from './backup.js';
 import { renderSegments, Encoder, ParamKnob, renderMeter, confirmDialog, CATEGORY } from './ui.js';
 import { effectInfo, valueLabel } from './effects-ms70cdrp.js';
+import { dspOf } from './dsp-ms70cdrp.js';
 
 const $ = (id) => document.getElementById(id);
 const pad = (n, w = 2) => String(n).padStart(w, '0');
@@ -472,6 +473,7 @@ function renderEditor() {
     ? 'ADD = PICK FROM THE EFFECT LIBRARY · DELETE TWICE TO REMOVE · DRAG AN EFFECT HEADER TO MOVE IT · DRAG KNOB · DOUBLE-CLICK = DEFAULT'
     : 'DRAG KNOB · SHIFT = FINE · WHEEL = STEP · DOUBLE-CLICK = DEFAULT · DRAG AN EFFECT HEADER TO MOVE IT';
   el.classList.toggle('is-build', build);
+  renderDsp(build ? patch : null);
   $('editor-meta').textContent = !linked ? '· OFFLINE' : !patch ? '· NO PATCH'
     : `· MEMORY ${pad(state.current + 1)} · ${patch.name} · ${state.live ? 'EDIT BUFFER · LIVE' : 'STORED MEMORY'}`;
   el.classList.toggle('is-live', linked && !!patch);
@@ -565,7 +567,7 @@ function buildStrip(fx, pos) {
       h('span', { class: 'strip__no' }, pad(pos + 1)),
       h('h3', { class: 'strip__name', title: `${fx.name} · ID ${fx.id.toString(16).padStart(8, '0').toUpperCase()}` }, fx.name),
       h('div', { class: 'strip__sub' }, h('span', { class: 'strip__cat' }, CATEGORY[fx.id >>> 24] ?? 'FX'), tag),
-      sw, del),
+      state.page === 'build' && dspTag(fx.id), sw, del),
     knobEls.length
       ? h('div', { class: 'strip__params' }, knobEls)
       : h('p', { class: 't strip__none' }, info ? 'NO PARAMETERS' : 'UNKNOWN EFFECT · NO PARAMETER MAP'));
@@ -848,9 +850,24 @@ async function addEffect() {
   const live = editablePatch();
   if (!live || !canEdit() || live.effects.length >= MAX_SLOTS) return;
   const pos = live.effects.length;
-  const id = await pickEffect({ title: `ADD TO SLOT ${pad(pos + 1)}`, inPatch: new Set(live.effects.map((e) => e.id)) });
+  const load = patchDsp(live).total;
+  const id = await pickEffect({ title: `ADD TO SLOT ${pad(pos + 1)}`, inPatch: new Set(live.effects.map((e) => e.id)), load, dspOf });
   if (id == null || !canEdit() || state.live !== live) return;
   const info = effectInfo(id);
+  const after = load + (dspOf(id) ?? 0);
+  if (after > DSP_LIMIT + 0.05) {
+    const go = await confirmDialog({
+      title: 'Over the DSP budget',
+      body: [
+        `Adding ${info.name} (about ${fmtDsp(dspOf(id))}) brings the estimated load of this patch from ${fmtDsp(load)} to ${fmtDsp(after)}.`,
+        'Above 100% the pedal shows PROCESS OVERFLOW and the patch does not play as it should.',
+        'The figures are estimates (zoom-zt2, calibrated on an MS-60B+), not checked on the MS-70CDR+.',
+      ],
+      confirm: 'ADD ANYWAY',
+      danger: true,
+    });
+    if (!go || !canEdit() || state.live !== live) return;
+  }
   const before = idsOf(live);
   const expect = [...live.effects.map((e) => e.id), id];
   await changeEffects('ADD EFFECT', (bytes) => { unchanged(bytes, before); return withEffectAdded(bytes, pos, id, info); },
@@ -866,6 +883,42 @@ async function deleteEffect(slot) {
   const expect = live.effects.filter((e) => e !== fx).map((e) => e.id);
   await changeEffects('DELETE EFFECT', (bytes) => { unchanged(bytes, before); return withEffectRemoved(bytes, slot); },
     expect, `DELETED · ${fx.name} · SLOT ${pad(pos + 1)} · EDIT BUFFER (STORE ON THE PEDAL TO KEEP IT)`);
+}
+
+// ── DSP load (estimate, see js/dsp-ms70cdrp.js) ────────────────────────────
+// Every effect in the chain takes its share, on or off, skipped or not.
+
+const DSP_LIMIT = 100;
+const DSP_WARN = 90;
+const DSP_SEGMENTS = 25; // 4 % each
+const fmtDsp = (v) => `${v.toFixed(1)}%`;
+
+function patchDsp(patch) {
+  const fx = patch?.effects ?? [];
+  const known = fx.map((e) => dspOf(e.id)).filter((v) => v != null);
+  return { total: known.reduce((a, b) => a + b, 0), unknown: fx.length - known.length };
+}
+
+const dspTag = (id) => {
+  const v = dspOf(id);
+  return h('span', { class: 'strip__dsp', title: v == null ? 'DSP load not known' : `Estimated DSP load ${fmtDsp(v)}` }, v == null ? 'DSP ?' : `DSP ${v.toFixed(1)}%`);
+};
+
+function renderDsp(patch) {
+  const box = $('dsp');
+  box.hidden = !patch;
+  if (!patch) return;
+  const { total, unknown } = patchDsp(patch);
+  const bar = $('dsp-bar');
+  if (bar.children.length !== DSP_SEGMENTS) bar.replaceChildren(...Array.from({ length: DSP_SEGMENTS }, (_, i) => h('i', { class: (i + 1) * 4 > DSP_WARN ? 'is-high' : '' })));
+  const lit = Math.min(DSP_SEGMENTS, Math.round((total / DSP_LIMIT) * DSP_SEGMENTS));
+  [...bar.children].forEach((seg, i) => seg.classList.toggle('on', i < lit));
+  const over = total > DSP_LIMIT + 0.05;
+  box.classList.toggle('is-over', over);
+  box.classList.toggle('is-high', !over && total > DSP_WARN);
+  $('dsp-val').textContent = over ? `${fmtDsp(total)} OVER` : fmtDsp(total);
+  box.title = `Estimated DSP load of this patch: ${fmtDsp(total)} of 100%${unknown ? ` (${unknown} effect without a figure)` : ''}`
+    + `${over ? '. Over 100% the pedal shows PROCESS OVERFLOW' : ''}. Figures from zoom-zt2, calibrated on an MS-60B+, not checked on the MS-70CDR+.`;
 }
 
 // ── duplicate the current patch into an empty memory ──────────────────────

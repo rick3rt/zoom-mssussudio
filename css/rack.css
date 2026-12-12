@@ -600,11 +600,12 @@ button.slot:focus-visible { outline: 1px solid var(--olive-hi); outline-offset: 
 .strip__head .switch__txt { width: 22px; }
 
 /* builder: DELETE under the on/off switch, ADD in the empty slots */
-.editor.is-build .strip__head { grid-template-areas: "grip no sub sw" "grip name name del"; }
+.editor.is-build .strip__head { grid-template-columns: auto auto minmax(0, 1fr) auto auto; grid-template-areas: "grip no sub dsp sw" "grip name name name del"; }
 /* narrow columns: DELETE gets its own row under the switch, so the name keeps the full width */
 .editor.is-build .strip { container-type: inline-size; }
 @container (max-width: 250px) {
-  .editor.is-build .strip__head { grid-template-areas: "grip no sub sw" "grip name name name" "grip . . del"; }
+  .editor.is-build .strip__head { grid-template-areas: "grip no sub sub sw" "grip name name name name" "grip dsp dsp dsp del"; }
+  .strip__dsp { justify-self: start; }
   .strip__del { justify-self: end; }
 }
 .strip__del { grid-area: del; flex-direction: row; align-items: center; justify-content: center; gap: 6px; }
@@ -974,7 +975,7 @@ button.slot:focus-visible { outline: 1px solid var(--olive-hi); outline-offset: 
 
 /* ── effect library (builder) ─────────────────────────────────── */
 
-.dialog--library { width: min(1180px, 94vw); height: min(780px, 90vh); }
+.dialog--library { width: min(1560px, 96vw); height: min(1000px, 94vh); max-width: none; max-height: none; }
 .dialog--library[open] { display: flex; flex-direction: column; }
 .lib__plate { display: flex; justify-content: space-between; }
 .lib__head { display: flex; align-items: center; gap: 24px; padding: 12px 18px 12px; border-bottom: 1px solid var(--cream-faint); }
@@ -1010,18 +1011,43 @@ button.slot:focus-visible { outline: 1px solid var(--olive-hi); outline-offset: 
   font: 600 12px/1 var(--f-din); letter-spacing: 0.22em; color: var(--paper);
 }
 .lib__cat .t--faint { font: 500 10.5px/1 var(--f-mono); letter-spacing: 0.04em; }
-.lib__tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; padding-bottom: 8px; }
+.lib__tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 7px; padding-bottom: 10px; }
 .lib__fx {
-  display: flex; flex-direction: column; gap: 5px; min-width: 0; padding: 8px 10px 9px; text-align: left; cursor: pointer;
+  display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 10px 12px 11px; text-align: left; cursor: pointer;
   border: 1px solid var(--c-500); border-radius: 2px; color: var(--cream);
   background: linear-gradient(180deg, var(--c-750), var(--c-800)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
 }
 .lib__fx.is-hot { border-color: var(--olive-hi); background: linear-gradient(180deg, #2f3424, #262a1d); box-shadow: 0 0 0 1px rgba(191,205,130,0.25), inset 0 1px 0 rgba(255,255,255,0.05); }
 .lib__fx:focus-visible { outline: 1px solid var(--olive-hi); outline-offset: 1px; }
 .lib__fxtop { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
-.lib__fxname { font: 600 14px/1.1 var(--f-din); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lib__fxname { flex: 1; min-width: 0; font: 600 15px/1.1 var(--f-din); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lib__in { flex: none; font: 500 8.5px/1 var(--f-mono); letter-spacing: 0.12em; color: var(--olive-hi); padding: 2px 4px; border: 1px solid rgba(191,205,130,0.35); border-radius: 1px; }
-.lib__params { font: 400 9.5px/1.3 var(--f-mono); letter-spacing: 0.03em; color: var(--cream-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lib__params { font: 400 10px/1.3 var(--f-mono); letter-spacing: 0.03em; color: var(--cream-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lib__none { padding: 30px 4px; }
+.lib__load { flex: none; font: 500 10px/1 var(--f-mono); letter-spacing: 0.04em; color: var(--cream-dim); }
+.lib__fx.is-over { border-color: rgba(176, 98, 63, 0.45); background: linear-gradient(180deg, #2a2420, #221d1a); }
+.lib__fx.is-over .lib__fxname, .lib__fx.is-over .lib__params { opacity: 0.6; }
+.lib__fx.is-over .lib__load { color: var(--rust-hi); }
+.lib__fx.is-over.is-hot { border-color: var(--rust-hi); box-shadow: 0 0 0 1px rgba(227,139,93,0.25); }
+.lib__dsp { flex: none; color: var(--olive-hi); letter-spacing: 0.1em; }
+.lib__dsp.is-over { color: var(--rust-hi); }
+
+/* ── DSP meter (builder head) ─────────────────────────────────── */
+
+.dsp { flex: none; display: flex; align-items: center; gap: 9px; padding: 4px 10px 4px 8px; border: 1px solid var(--cream-faint); border-radius: 2px; background: var(--c-850); }
+.dsp[hidden] { display: none; }
+.dsp__lbl { font: 600 11px/1 var(--f-din); letter-spacing: 0.18em; color: var(--cream-2); }
+.dsp__bar { position: relative; display: flex; gap: 2px; padding: 3px; background: var(--display); border-radius: 2px; box-shadow: inset 0 1px 2px rgba(0,0,0,0.9), 0 1px 0 rgba(255,255,255,0.05); }
+.dsp__bar i { width: 5px; height: 12px; border-radius: 1px; background: var(--olive-off); }
+.dsp__bar i.is-high { background: #3a3220; }
+.dsp__bar i.on { background: var(--olive-hi); box-shadow: 0 0 4px var(--olive-glow); }
+.dsp__bar i.is-high.on { background: #e0c06a; box-shadow: 0 0 4px rgba(224, 192, 106, 0.55); }
+.dsp.is-over .dsp__bar i.on { background: var(--rust-hi); box-shadow: 0 0 4px var(--rust-glow); }
+.dsp__val { min-width: 54px; font: 600 13px/1 var(--f-mono); letter-spacing: 0.04em; color: var(--olive-hi); text-shadow: 0 0 5px var(--olive-glow); text-align: right; }
+.dsp.is-high .dsp__val { color: #e0c06a; text-shadow: none; }
+.dsp.is-over { border-color: rgba(176, 98, 63, 0.6); }
+.dsp.is-over .dsp__val { color: var(--rust-hi); text-shadow: 0 0 5px var(--rust-glow); animation: blink 1.2s steps(1) infinite; }
+.dsp__est { font: 500 8.5px/1 var(--f-mono); letter-spacing: 0.12em; color: var(--cream-dim); }
+.strip__dsp { grid-area: dsp; font: 500 9px/1 var(--f-mono); letter-spacing: 0.06em; color: var(--cream-dim); white-space: nowrap; }
 .dialog--library .dialog__keys { align-items: center; padding: 10px 18px 12px; }
 .lib__hint { margin-right: auto; }

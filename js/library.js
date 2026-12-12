@@ -1,6 +1,9 @@
 // Effect library: a modal list of every MS-70CDR+ effect, grouped by category,
 // with a search field. pickEffect() resolves with the chosen effect ID, or null.
 // Keys: type to search · ↑↓ ←→ move · Enter adds · Esc closes.
+// With a DSP table (dspOf) and the patch's current load, every effect shows
+// its estimated load and the ones that would push the patch over 100% are
+// marked; they can still be picked (the caller warns).
 
 import { EFFECT_IDS, effectInfo } from './effects-ms70cdrp.js';
 
@@ -34,13 +37,23 @@ function h(tag, attrs = {}, ...children) {
 // every search word has to appear in the name or the category
 const matches = (e, words) => words.every((w) => e.key.includes(w) || e.catKey.startsWith(w));
 
-export function pickEffect({ title, inPatch = new Set() }) {
+export function pickEffect({ title, inPatch = new Set(), load = null, dspOf = null }) {
   const dlg = document.getElementById('library');
   const search = document.getElementById('lib-search');
   const cats = document.getElementById('lib-cats');
   const list = document.getElementById('lib-list');
   const count = document.getElementById('lib-count');
   document.getElementById('lib-title').textContent = title;
+  const dspEl = document.getElementById('lib-dsp');
+  const withDsp = typeof dspOf === 'function' && load != null;
+  const free = withDsp ? 100 - load : null;
+  dspEl.hidden = !withDsp;
+  if (withDsp) {
+    dspEl.classList.toggle('is-over', free <= 0);
+    dspEl.textContent = `DSP · PATCH ${load.toFixed(1)}% · FREE ${Math.max(0, free).toFixed(1)}%`;
+    dspEl.title = 'Estimated DSP load (zoom-zt2 figures, calibrated on an MS-60B+, not checked on the MS-70CDR+)';
+  }
+  const over = (e) => withDsp && dspOf(e.id) != null && dspOf(e.id) > free + 0.05;
 
   let cat = null;       // category filter, null = all
   let shown = [];       // effects in the list, in order
@@ -78,15 +91,18 @@ export function pickEffect({ title, inPatch = new Set() }) {
   }, h('span', { class: 'lamp' }), h('span', { class: 'lib__catname' }, label), h('span', { class: 'lib__catn' }, String(n)));
 
   const tile = (e) => h('button', {
-    class: `lib__fx${inPatch.has(e.id) ? ' is-in' : ''}`,
+    class: `lib__fx${inPatch.has(e.id) ? ' is-in' : ''}${over(e) ? ' is-over' : ''}`,
     type: 'button',
     role: 'option',
     'data-id': e.id,
-    title: `${e.name} · ${e.catName}${e.params.length ? ` · ${e.params.join(', ')}` : ''}${inPatch.has(e.id) ? ' · already in this patch' : ''}`,
+    title: `${e.name} · ${e.catName}${e.params.length ? ` · ${e.params.join(', ')}` : ''}${withDsp ? ` · DSP ${dspOf(e.id) == null ? 'not known' : `about ${dspOf(e.id).toFixed(1)}%`}` : ''}${over(e) ? ' · does not fit: the patch would go over 100%' : ''}${inPatch.has(e.id) ? ' · already in this patch' : ''}`,
     onclick: () => done(e.id),
     onmousemove: () => { const i = shown.indexOf(e); if (i !== at) { at = i; highlight(false); } },
   },
-    h('span', { class: 'lib__fxtop' }, h('span', { class: 'lib__fxname' }, e.name), inPatch.has(e.id) && h('span', { class: 'lib__in' }, 'IN PATCH')),
+    h('span', { class: 'lib__fxtop' },
+      h('span', { class: 'lib__fxname' }, e.name),
+      inPatch.has(e.id) && h('span', { class: 'lib__in' }, 'IN PATCH'),
+      withDsp && h('span', { class: 'lib__load' }, dspOf(e.id) == null ? '?' : `${dspOf(e.id).toFixed(1)}%`)),
     h('span', { class: 'lib__params' }, e.params.length ? e.params.join(' · ') : 'NO PARAMETERS'));
 
   const highlight = (scroll) => {

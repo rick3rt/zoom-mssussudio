@@ -116,6 +116,12 @@
             <div class="face__head">
               <h2 class="face__label" id="h-editor"><span id="editor-title">PATCH EDITOR</span> <span class="t--faint" id="editor-meta"></span></h2>
               <span class="t t--faint editor-help" id="editor-help"></span>
+              <div class="dsp" id="dsp" hidden title="">
+                <span class="dsp__lbl">DSP</span>
+                <div class="dsp__bar" id="dsp-bar"></div>
+                <span class="dsp__val" id="dsp-val">—</span>
+                <span class="dsp__est">EST.</span>
+              </div>
             </div>
             <div class="editor" id="editor"></div>
           </div>
@@ -241,6 +247,7 @@
     <div class="dialog__plate lib__plate"><span class="t">EFFECT LIBRARY</span><span class="t" id="lib-count"></span></div>
     <div class="lib__head">
       <h3 class="dialog__title" id="lib-title"></h3>
+      <div class="lib__dsp t" id="lib-dsp"></div>
       <label class="lib__search">
         <span class="t">SEARCH</span>
         <input id="lib-search" type="search" placeholder="NAME OR CATEGORY" autocomplete="off" spellcheck="false">
