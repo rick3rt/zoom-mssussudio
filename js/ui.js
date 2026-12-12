@@ -1,5 +1,7 @@
 // Small UI building blocks: 7-segment display, rotary encoder, LED meter, confirm dialog.
 
+import { setTip } from './tooltip.js';
+
 // ── 7-segment display ──────────────────────────────────────────────────────
 
 const SEGMENTS = {
@@ -144,7 +146,9 @@ function arcPath(a0, a1, r = 22) {
 
 export class ParamKnob {
   // compact: knob left, name and value stacked on the right (for vertical columns)
-  constructor({ name, max, value, def = 0, format = String, onInput, compact = false }) {
+  // tip: tooltip content for the whole row (see tooltip.js); without it the
+  // knob gets a plain one with the default value
+  constructor({ name, max, value, def = 0, format = String, onInput, compact = false, tip = null }) {
     this.max = Math.max(1, max);
     this.def = Math.min(def, this.max);
     this.format = format;
@@ -170,7 +174,8 @@ export class ParamKnob {
     this.el.querySelector('.param__name').textContent = name;
     this.knob = this.el.querySelector('.knob');
     this.knob.setAttribute('aria-label', name);
-    this.knob.title = `${name} · double-click for default (${format(this.def)})`;
+    if (tip) setTip(this.el, tip);
+    else this.knob.title = `${name} · double-click for default (${format(this.def)})`;
     this.arc = this.el.querySelector('.knob__arc');
     this.body = this.el.querySelector('.knob__body');
     this.readout = this.el.querySelector('.param__val');

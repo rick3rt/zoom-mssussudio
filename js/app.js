@@ -12,6 +12,8 @@ import * as store from './backup.js';
 import { renderSegments, Encoder, ParamKnob, renderMeter, confirmDialog, CATEGORY } from './ui.js';
 import { effectInfo, valueLabel } from './effects-ms70cdrp.js';
 import { dspOf } from './dsp-ms70cdrp.js';
+import { setTip } from './tooltip.js';
+import { effectTip, paramTip, openEffectInfo } from './fxinfo.js';
 
 const $ = (id) => document.getElementById(id);
 const pad = (n, w = 2) => String(n).padStart(w, '0');
@@ -61,7 +63,6 @@ const fmtDate = (iso) => {
   const d = new Date(iso);
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 'S'}`;
 
 // ── status, log, LEDs ─────────────────────────────────────────────────────
 
@@ -377,12 +378,6 @@ function renderPatch() {
   const useLive = state.pending == null && state.live;
   const patch = known ? (useLive ? state.live : state.memories[idx]?.patch) : null;
   renderName(patch, p && known ? 'READING…' : 'NO PATCH');
-  const route = routing(patch);
-  $('patch-meta').textContent = patch
-    ? [plural(patch.effects.length, 'EFFECT'),
-      state.pending != null ? 'PREVIEW · RELEASE TO LOAD' : useLive ? 'EDIT BUFFER' : 'STORED MEMORY',
-      route.count ? `LINE SEL OFF · ${route.count} SKIPPED` : null].filter(Boolean).join(' · ')
-    : '—';
   renderChain(patch, !!p);
   renderEditor();
   $('btn-dup').disabled = !canEdit();
@@ -395,7 +390,7 @@ function renderName(patch, placeholder) {
   input.readOnly = !editable;
   vfd.classList.toggle('is-editable', editable);
   vfd.classList.toggle('is-empty', !patch);
-  $('name-hint').textContent = editable ? 'CLICK NAME TO EDIT · ENTER = SET · ESC = UNDO' : `NAME · ${NAME_MAX} CHR`;
+  vfd.title = editable ? `Click to rename · up to ${NAME_MAX} characters · Enter = set · Esc = undo` : '';
   if (document.activeElement !== input) {
     input.value = patch ? patch.name : placeholder;
     fitName();
@@ -433,17 +428,22 @@ function renderChain(patch, linked) {
         : h('span', { class: 'slot__cat' }, CATEGORY[e.id >>> 24] ?? 'FX');
     const state_ = skipped ? 'skipped: a LINE SEL before it is off, so this effect is not heard' : e.on ? 'on' : 'off';
     const fork = route.forks.indexOf(i);
-    parts.push(h('button', {
+    const slotEl = h('button', {
       class: `slot${e.on ? '' : ' is-off'}${skipped ? ' is-skipped' : ''}${isSel ? ' is-linesel' : ''}${isShown ? ' is-shown' : ''}`,
       type: 'button',
       disabled: !clickable,
       'aria-current': isShown ? 'true' : null,
       'data-fork': fork === -1 ? null : fork === 0 ? 'live' : 'dead',
-      title: `${e.name} · ${state_}${isShown ? ' · on the pedal display' : ''}${clickable ? ' · click to show it on the pedal' : ''}`,
       onclick: () => showEffect(e.slot),
+      ondblclick: () => openFxInfo(e.slot),
     },
       h('div', { class: 'slot__top' }, h('span', { class: 'slot__no' }, pad(i + 1)), tag, h('i', { class: `led${e.on ? ' on' : ''}` })),
-      h('div', { class: 'slot__name' }, e.name)));
+      h('div', { class: 'slot__name' }, e.name));
+    setTip(slotEl, () => ({
+      ...effectTip(e.id, { name: e.name, foot: [state_, isShown && 'on the pedal display', clickable && 'click to show it on the pedal · double-click for its info'] }),
+      tone: skipped ? 'warn' : null,
+    }));
+    parts.push(slotEl);
   }
   parts.push(h('div', { class: `wire${route.cut !== -1 ? ' is-dead' : ''}` }));
   parts.push(h('div', { class: 'jack jack--out' }, h('span', { class: 'jack__socket' }), 'OUT'));
@@ -499,7 +499,7 @@ function renderEditor() {
   $('editor-index').textContent = build ? 'BUILDER' : 'EDITOR';
   $('editor-help').textContent = build
     ? 'ADD = PICK FROM THE EFFECT LIBRARY · DELETE TWICE TO REMOVE · CLICK A HEADER = SHOW ON PEDAL · DRAG IT = MOVE'
-    : 'DRAG KNOB · SHIFT = FINE · DOUBLE-CLICK = DEFAULT · CLICK AN EFFECT HEADER = SHOW ON PEDAL · DRAG IT = MOVE';
+    : 'DRAG KNOB · SHIFT = FINE · DOUBLE-CLICK KNOB = DEFAULT · DOUBLE-CLICK EFFECT = INFO · CLICK A HEADER = SHOW ON PEDAL · DRAG IT = MOVE';
   el.classList.toggle('is-build', build);
   renderDsp(build ? patch : null);
   $('editor-meta').textContent = !linked ? '· OFFLINE' : !patch ? '· NO PATCH'
@@ -520,9 +520,7 @@ function renderEditor() {
     st.el.classList.toggle('is-off', !fx.on);
     st.el.classList.toggle('is-skipped', skipped);
     st.el.classList.toggle('is-shown', fx.slot === patch.editSlot);
-    st.sw.setAttribute('aria-checked', String(fx.on));
-    st.sw.querySelector('.switch__txt').textContent = fx.on ? 'ON' : 'OFF';
-    st.sw.disabled = locked;
+    paintSwitch(st.sw, fx.on, locked);
     if (st.del) st.del.disabled = locked;
     const isSel = route.isSel(pos);
     st.tag.textContent = skipped ? 'SKIPPED' : isSel ? (fx.on ? '→ NEXT EFFECT' : '→ OUTPUT') : '';
@@ -534,6 +532,7 @@ function renderEditor() {
     }
   });
   for (const b of el.querySelectorAll('.strip__add')) b.disabled = locked;
+  syncFxInfo();
   const routeKey = `${ed.key}|${route.forks}|${(patch?.effects ?? []).map((e) => +e.on).join('')}`;
   if (routeKey !== ed.routeKey) { ed.routeKey = routeKey; drawBus(); }
 }
@@ -571,9 +570,7 @@ function buildEditor(el, patch, linked) {
 function buildStrip(fx, pos) {
   const info = effectInfo(fx.id);
   const params = visibleParams(info);
-  const sw = h('button', { class: 'switch', type: 'button', role: 'switch', 'aria-checked': String(fx.on), 'aria-label': `${fx.name} on/off`, onclick: () => toggleEffect(fx.slot) },
-    h('span', { class: 'switch__track' }, h('span', { class: 'switch__thumb' })),
-    h('span', { class: 'switch__txt' }, fx.on ? 'ON' : 'OFF'));
+  const sw = onOffSwitch(fx);
   const tag = h('span', { class: 'strip__tag' });
   const del = state.page === 'build' ? deleteKey(fx) : null;
   const knobs = new Map();
@@ -586,27 +583,54 @@ function buildStrip(fx, pos) {
       compact: true,
       format: (v) => valueLabel(q, v).trim(),
       onInput: (v) => editParam(fx.slot, q, v),
+      tip: () => paramTip(fx.id, q, { format: (v) => valueLabel(q, v).trim() }),
     });
     knobs.set(q.index, knob);
     return knob.el;
   });
-  const el = h('article', { class: `strip${fx.on ? '' : ' is-off'}`, 'data-slot': fx.slot, style: `grid-column: ${pos + 1}` },
+  const id = `ID ${fx.id.toString(16).padStart(8, '0').toUpperCase()}`;
+  const name = h('h3', { class: 'strip__name' }, fx.name);
+  setTip(name, () => effectTip(fx.id, { name: fx.name, foot: ['double-click or ? = full description', id] }));
+  const helpKey = h('button', { class: 'strip__help', type: 'button', 'aria-label': `About ${fx.name}`, onclick: () => openFxInfo(fx.slot) }, '?');
+  setTip(helpKey, () => effectTip(fx.id, { name: fx.name, foot: [id] }));
+  // double-click anywhere but on a control: show it on the pedal and open its
+  // info (a knob's own double-click sets its default)
+  const el = h('article', {
+    class: `strip${fx.on ? '' : ' is-off'}`, 'data-slot': fx.slot, style: `grid-column: ${pos + 1}`,
+    ondblclick: (e) => {
+      if (e.target.closest('.knob, .switch, .strip__del, .strip__help')) return;
+      if (viewedPatch()?.editSlot !== fx.slot) showEffect(fx.slot);
+      openFxInfo(fx.slot);
+    },
+  },
     h('header', {
       class: 'strip__head',
-      title: 'Click to show this effect on the pedal · drag sideways to move it',
+      title: 'Click to show this effect on the pedal · double-click for its info and knobs · drag sideways to move it',
       onpointerdown: (e) => startDrag(e, fx.slot),
-      onclick: (e) => { if (!e.target.closest('.switch, .strip__del') && performance.now() - ed.dragEnd > 250) showEffect(fx.slot); },
+      onclick: (e) => { if (!e.target.closest('.switch, .strip__del, .strip__help') && performance.now() - ed.dragEnd > 250) showEffect(fx.slot); },
     },
       h('span', { class: 'strip__grip', title: 'Drag to move this effect' }),
       h('span', { class: 'strip__no' }, pad(pos + 1)),
-      h('h3', { class: 'strip__name', title: `${fx.name} · ID ${fx.id.toString(16).padStart(8, '0').toUpperCase()}` }, fx.name),
-      h('div', { class: 'strip__sub' }, h('span', { class: 'strip__cat' }, CATEGORY[fx.id >>> 24] ?? 'FX'), tag),
+      name,
+      h('div', { class: 'strip__sub' }, h('span', { class: 'strip__cat' }, CATEGORY[fx.id >>> 24] ?? 'FX'), helpKey, tag),
       state.page === 'build' && dspTag(fx.id), sw, del),
     knobEls.length
       ? h('div', { class: 'strip__params' }, knobEls)
       : h('p', { class: 't strip__none' }, info ? 'NO PARAMETERS' : 'UNKNOWN EFFECT · NO PARAMETER MAP'));
   ed.strips.set(fx.slot, { el, sw, del, tag, knobs });
   return el;
+}
+
+function onOffSwitch(fx) {
+  return h('button', { class: 'switch', type: 'button', role: 'switch', 'aria-checked': String(fx.on), 'aria-label': `${fx.name} on/off`, onclick: () => toggleEffect(fx.slot) },
+    h('span', { class: 'switch__track' }, h('span', { class: 'switch__thumb' })),
+    h('span', { class: 'switch__txt' }, fx.on ? 'ON' : 'OFF'));
+}
+
+function paintSwitch(sw, on, disabled) {
+  sw.setAttribute('aria-checked', String(on));
+  sw.querySelector('.switch__txt').textContent = on ? 'ON' : 'OFF';
+  sw.disabled = disabled;
 }
 
 // DELETE under the on/off switch: the first click arms it, a second click
@@ -708,7 +732,7 @@ function drawBus() {
 
 function startDrag(e, slot) {
   const editor = $('editor');
-  if (e.button !== 0 || e.target.closest('.switch, .strip__del') || editor.classList.contains('is-locked')) return;
+  if (e.button !== 0 || e.target.closest('.switch, .strip__del, .strip__help') || editor.classList.contains('is-locked')) return;
   const patch = viewedPatch();
   if (!patch || patch.effects.length < 2) return;
   const order = patch.effects.map((f) => f.slot);
@@ -791,6 +815,59 @@ function editParam(slot, q, value) {
   fx.params[q.index] = value;
   sendValue(slot, q.index + 2, value);
   setStatus(`EDIT · ${fx.name} · ${q.name} = ${valueLabel(q, value).trim()}`);
+  // the same parameter has a knob on the strip and one in the info window
+  ed.strips.get(slot)?.knobs.get(q.index)?.set(value);
+  if (fxWin?.slot === slot) fxWin.knobs.get(q.index)?.set(value);
+}
+
+// ── EFFECT INFO with the effect's knobs ───────────────────────────────────
+// Double-click an effect (or press its ? key): its help on the left, its
+// on/off switch and knobs on the right. They follow the patch as the strip's
+// do, and lock when it can't be edited or the effect is gone.
+
+let fxWin = null; // { slot, id, knobs, sw, note }
+
+function openFxInfo(slot) {
+  const fx = viewedPatch()?.effects.find((e) => e.slot === slot);
+  if (!fx) return;
+  const knobs = new Map();
+  const knobEls = visibleParams(effectInfo(fx.id)).map((q) => {
+    const knob = new ParamKnob({
+      name: q.name,
+      max: q.max,
+      def: q.def,
+      value: fx.params[q.index] ?? 0,
+      format: (v) => valueLabel(q, v).trim(),
+      onInput: (v) => editParam(slot, q, v),
+      tip: () => paramTip(fx.id, q, { format: (v) => valueLabel(q, v).trim() }),
+    });
+    knobs.set(q.index, knob);
+    return knob.el;
+  });
+  const sw = onOffSwitch(fx);
+  const note = h('p', { class: 'fxinfo__note' });
+  const pos = viewedPatch().effects.indexOf(fx);
+  const panel = h('section', { class: 'fxinfo__ctl', 'aria-label': `${fx.name} controls` },
+    h('div', { class: 'fxinfo__ctlhead' }, h('span', { class: 'fxinfo__ctltitle' }, 'CONTROLS'), h('span', { class: 'fxinfo__slot' }, `SLOT ${pad(pos + 1)}`), sw),
+    note,
+    knobEls.length ? h('div', { class: 'fxinfo__knobs' }, knobEls) : h('p', { class: 'fxinfo__note' }, 'NO PARAMETERS'));
+  const win = { slot, id: fx.id, knobs, sw, note };
+  fxWin = win;
+  syncFxInfo();
+  openEffectInfo(fx.id, { controls: panel }).then(() => { if (fxWin === win) fxWin = null; });
+}
+
+function syncFxInfo() {
+  if (!fxWin) return;
+  const fx = viewedPatch()?.effects.find((e) => e.slot === fxWin.slot && e.id === fxWin.id);
+  const locked = !fx || !canEdit();
+  fxWin.note.textContent = !fx ? 'NOT IN THE CURRENT PATCH ANY MORE' : !state.pedal ? 'OFFLINE · VIEW ONLY' : locked ? 'BUSY · WAIT' : '';
+  fxWin.note.hidden = !fxWin.note.textContent;
+  paintSwitch(fxWin.sw, !!fx?.on, locked);
+  for (const [i, knob] of fxWin.knobs) {
+    if (fx) knob.set(fx.params[i] ?? 0);
+    knob.setDisabled(locked);
+  }
 }
 
 // Knob drags produce many values: send at most one per SEND_GAP ms per control, and always the last one.

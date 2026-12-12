@@ -1,14 +1,18 @@
 // Effect library: a modal list of every MS-70CDR+ effect, grouped by category,
 // with a search field. pickEffect() resolves with the chosen effect ID, or null.
 // Keys: type to search · ↑↓ ←→ move · Enter adds · Esc closes.
+// Every tile shows the effect's one-line summary; the panel on the right shows
+// the full help (description and parameters) of the highlighted effect.
+// Search matches the name, the category, the summary and the modeled-on line.
 // With a DSP table (dspOf) and the patch's current load, every effect shows
 // its estimated load and the ones that would push the patch over 100% are
 // marked; they can still be picked (the caller warns).
 
 import { EFFECT_IDS, effectInfo } from './effects-ms70cdrp.js';
+import { effectHelp } from './effect-help.js';
+import { CATEGORY_NAMES, effectInfoView } from './fxinfo.js';
 
-// ZOOM's category names; the high byte of the effect ID is the category.
-export const CATEGORY_NAMES = { 0x01: 'DYNAMICS', 0x02: 'FILTER', 0x03: 'DRIVE', 0x04: 'AMP', 0x06: 'MODULATION', 0x07: 'SFX', 0x08: 'DELAY', 0x09: 'REVERB' };
+export { CATEGORY_NAMES };
 
 const norm = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -17,8 +21,12 @@ const EFFECTS = EFFECT_IDS
   .map((id) => {
     const info = effectInfo(id);
     const cat = id >>> 24;
-    const params = info.params.filter((q) => !/^hidden/i.test(q.name)).map((q) => q.name.toUpperCase());
-    return { id, name: info.name, cat, catName: CATEGORY_NAMES[cat] ?? 'OTHER', params, key: norm(info.name), catKey: norm(CATEGORY_NAMES[cat] ?? '') };
+    const help = effectHelp(id);
+    return {
+      id, name: info.name, cat, catName: CATEGORY_NAMES[cat] ?? 'OTHER', summary: help?.summary ?? '',
+      key: norm(info.name), catKey: norm(CATEGORY_NAMES[cat] ?? ''),
+      words: `${help?.summary ?? ''} ${help?.model ?? ''}`.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean),
+    };
   })
   .sort((a, b) => a.cat - b.cat || a.id - b.id);
 const CATS = [...new Set(EFFECTS.map((e) => e.cat))];
@@ -34,8 +42,9 @@ function h(tag, attrs = {}, ...children) {
   return el;
 }
 
-// every search word has to appear in the name or the category
-const matches = (e, words) => words.every((w) => e.key.includes(w) || e.catKey.startsWith(w));
+// every search word has to appear in the name, start the category, or start
+// a word of the summary or the modeled-on line ("tape", "octave", "boss")
+const matches = (e, words) => words.every((w) => e.key.includes(w) || e.catKey.startsWith(w) || e.words.some((x) => x.startsWith(w)));
 
 export function pickEffect({ title, inPatch = new Set(), load = null, dspOf = null }) {
   const dlg = document.getElementById('library');
@@ -43,6 +52,7 @@ export function pickEffect({ title, inPatch = new Set(), load = null, dspOf = nu
   const cats = document.getElementById('lib-cats');
   const list = document.getElementById('lib-list');
   const count = document.getElementById('lib-count');
+  const info = document.getElementById('lib-info');
   document.getElementById('lib-title').textContent = title;
   const dspEl = document.getElementById('lib-dsp');
   const withDsp = typeof dspOf === 'function' && load != null;
@@ -54,6 +64,17 @@ export function pickEffect({ title, inPatch = new Set(), load = null, dspOf = nu
     dspEl.title = 'Estimated DSP load (zoom-zt2 figures, calibrated on an MS-60B+, not checked on the MS-70CDR+)';
   }
   const over = (e) => withDsp && dspOf(e.id) != null && dspOf(e.id) > free + 0.05;
+  let infoId = null;
+  const showInfo = (e) => {
+    if (!e) { infoId = null; info.replaceChildren(h('p', { class: 'lib__none t' }, 'NO EFFECT SELECTED')); return; }
+    if (e.id === infoId) return;
+    infoId = e.id;
+    const status = [];
+    if (inPatch.has(e.id)) status.push({ text: 'ALREADY IN THIS PATCH' });
+    if (over(e)) status.push({ text: `DOES NOT FIT · THE PATCH WOULD GO OVER 100% (FREE ${Math.max(0, free).toFixed(1)}%)`, warn: true });
+    info.replaceChildren(effectInfoView(e.id, { status }));
+    info.scrollTop = 0;
+  };
 
   let cat = null;       // category filter, null = all
   let shown = [];       // effects in the list, in order
@@ -95,7 +116,7 @@ export function pickEffect({ title, inPatch = new Set(), load = null, dspOf = nu
     type: 'button',
     role: 'option',
     'data-id': e.id,
-    title: `${e.name} · ${e.catName}${e.params.length ? ` · ${e.params.join(', ')}` : ''}${withDsp ? ` · DSP ${dspOf(e.id) == null ? 'not known' : `about ${dspOf(e.id).toFixed(1)}%`}` : ''}${over(e) ? ' · does not fit: the patch would go over 100%' : ''}${inPatch.has(e.id) ? ' · already in this patch' : ''}`,
+    'aria-description': e.summary,
     onclick: () => done(e.id),
     onmousemove: () => { const i = shown.indexOf(e); if (i !== at) { at = i; highlight(false); } },
   },
@@ -103,11 +124,12 @@ export function pickEffect({ title, inPatch = new Set(), load = null, dspOf = nu
       h('span', { class: 'lib__fxname' }, e.name),
       inPatch.has(e.id) && h('span', { class: 'lib__in' }, 'IN PATCH'),
       withDsp && h('span', { class: 'lib__load' }, dspOf(e.id) == null ? '?' : `${dspOf(e.id).toFixed(1)}%`)),
-    h('span', { class: 'lib__params' }, e.params.length ? e.params.join(' · ') : 'NO PARAMETERS'));
+    h('span', { class: 'lib__sum' }, e.summary));
 
   const highlight = (scroll) => {
     for (const el of list.querySelectorAll('.lib__fx.is-hot')) el.classList.remove('is-hot');
     const e = shown[at];
+    showInfo(e);
     const el = e && list.querySelector(`.lib__fx[data-id="${e.id}"]`);
     if (!el) return;
     el.classList.add('is-hot');
