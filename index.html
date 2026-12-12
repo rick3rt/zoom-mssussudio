@@ -6,214 +6,258 @@
   <title>MSSUSSUDIO · MS-70CDR+ Control Station</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+JP:wght@400;500&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="css/rack.css">
   <script type="module" src="js/app.js"></script>
 </head>
 <body>
-  <main class="rack">
-    <div class="rack__plate">
-      <span>MSSUSSUDIO</span><span class="sep"></span><span>STUDIO CONTROL SYSTEM</span><span class="sep"></span><span class="jp">スタジオ制御装置</span>
-      <span class="grow"></span><span>REV 0.1</span><span class="sep"></span><span>MS PLUS SYSEX</span>
-    </div>
+  <div class="app">
 
-    <!-- U01 · SYSTEM ─────────────────────────────────────────────── -->
-    <section class="unit" id="u-system" aria-labelledby="h-system">
+    <!-- TOP BAR · system + page selector ─────────────────────────── -->
+    <header class="unit unit--bar" aria-label="System">
       <div class="ear"></div>
-      <div class="index"><span class="index__no">01</span><span class="index__jp">接続</span></div>
-      <div class="face face--system">
+      <div class="face face--bar">
         <div class="badge">
-          <h1 class="badge__name" id="h-system">MSSUSSUDIO</h1>
-          <div class="badge__model">MS-CTL/70</div>
-          <div class="t">MULTISTOMP CONTROL STATION</div>
-          <div class="t t--faint">FOR ZOOM MS-70CDR+ · FW 1.20</div>
+          <h1 class="badge__name">MSSUSSUDIO</h1>
+          <div class="badge__line"><span class="badge__model">MS-CTL/70</span><span class="t t--faint">REV 0.3</span></div>
         </div>
 
         <div class="bezel bezel--grow">
-          <div class="vfd vfd--info">
-            <dl class="readout">
-              <dt>DEVICE</dt><dd id="ro-device">— — —</dd>
-              <dt>SYSTEM</dt><dd id="ro-fw">—</dd>
-              <dt>MEMORY</dt><dd id="ro-mem">—</dd>
-              <dt>PORT</dt><dd id="ro-port">NOT CONNECTED</dd>
-            </dl>
+          <div class="vfd vfd--bar">
+            <div class="bar-readout">
+              <span class="bar-readout__k">DEV</span><span id="ro-device">— — —</span>
+              <span class="bar-readout__k">FW</span><span id="ro-fw">—</span>
+              <span class="bar-readout__k">PORT</span><span id="ro-port">NOT CONNECTED</span>
+            </div>
             <div class="vfd__status" id="status" role="status" aria-live="polite">READY · PRESS CONNECT</div>
           </div>
         </div>
 
-        <div class="controls">
-          <div class="keys">
-            <button class="key" id="btn-connect"><span class="lamp"></span><span class="key__label">CONNECT</span><span class="key__jp">接続</span></button>
-            <button class="key" id="btn-sim"><span class="lamp"></span><span class="key__label">SIMULATE</span><span class="key__jp">模擬</span></button>
-            <button class="key" id="btn-release" disabled><span class="lamp"></span><span class="key__label">RELEASE</span><span class="key__jp">切断</span></button>
-          </div>
-          <div class="leds">
-            <span class="led-cell"><i class="led on" id="led-pwr"></i><span class="t">PWR</span></span>
-            <span class="led-cell"><i class="led" id="led-link"></i><span class="t">LINK</span></span>
-            <span class="led-cell"><i class="led" id="led-tx"></i><span class="t">TX</span></span>
-            <span class="led-cell"><i class="led" id="led-rx"></i><span class="t">RX</span></span>
-            <span class="led-cell"><i class="led led--rust" id="led-busy"></i><span class="t">BUSY</span></span>
-          </div>
+        <div class="keys">
+          <button class="key" id="btn-connect"><span class="lamp"></span><span class="key__label">CONNECT</span></button>
+          <button class="key" id="btn-sim"><span class="lamp"></span><span class="key__label">SIMULATE</span></button>
         </div>
+
+        <div class="leds">
+          <span class="led-cell"><i class="led on" id="led-pwr"></i><span class="t">PWR</span></span>
+          <span class="led-cell"><i class="led" id="led-link"></i><span class="t">LINK</span></span>
+          <span class="led-cell"><i class="led led--rust" id="led-busy"></i><span class="t">BUSY</span></span>
+          <span class="led-cell"><i class="led" id="led-tx"></i><span class="t">TX</span></span>
+          <span class="led-cell"><i class="led" id="led-rx"></i><span class="t">RX</span></span>
+        </div>
+
+        <span class="tools-sep"></span>
+
+        <nav class="pager" role="tablist" aria-label="Page">
+          <button class="key" role="tab" id="tab-patch" data-page="patch" aria-controls="page-patch"><span class="lamp"></span><span class="key__label">PATCH</span></button>
+          <button class="key" role="tab" id="tab-build" data-page="build" aria-controls="page-patch"><span class="lamp"></span><span class="key__label">BUILD</span></button>
+          <button class="key" role="tab" id="tab-bank" data-page="bank" aria-controls="page-bank"><span class="lamp"></span><span class="key__label">BANK</span></button>
+          <button class="key" role="tab" id="tab-utility" data-page="utility" aria-controls="page-utility"><span class="lamp"></span><span class="key__label">UTILITY</span></button>
+        </nav>
       </div>
       <div class="ear"></div>
-    </section>
+    </header>
 
-    <!-- U02 · PATCH ──────────────────────────────────────────────── -->
-    <section class="unit" id="u-patch" aria-labelledby="h-patch">
-      <div class="ear"></div>
-      <div class="index"><span class="index__no">02</span><span class="index__jp">音色</span></div>
-      <div class="face face--patch">
-        <h2 class="face__label" id="h-patch">PATCH · CURRENT MEMORY <span class="jp">現在の音色</span></h2>
+    <main class="pages">
 
-        <div class="patch-row">
-          <div class="mem-display">
-            <div class="bezel">
-              <div class="seg" id="seg-mem"></div>
+      <!-- PAGE · PATCH ───────────────────────────────────────────── -->
+      <section class="page" id="page-patch" role="tabpanel" aria-labelledby="tab-patch">
+
+        <!-- U01 · current memory -->
+        <section class="unit" id="u-patch" aria-labelledby="h-patch">
+          <div class="ear"></div>
+          <div class="index"><span class="index__no">01</span><span class="index__label">PATCH</span></div>
+          <div class="face face--patch">
+            <h2 class="sr-only" id="h-patch">Current memory</h2>
+            <div class="patch-grid">
+              <div class="mem-display">
+                <div class="bezel"><div class="seg" id="seg-mem"></div></div>
+              </div>
+
+              <div class="name-display">
+                <div class="bezel">
+                  <label class="vfd vfd--name" id="name-vfd">
+                    <input id="patch-name" type="text" maxlength="28" spellcheck="false" autocomplete="off" aria-label="Patch name" value="NO PATCH" readonly>
+                    <span class="vfd__cursor"></span>
+                  </label>
+                </div>
+                <div class="name-display__meta">
+                  <span class="t" id="patch-meta">—</span>
+                  <span class="t t--faint" id="name-hint">CLICK NAME TO EDIT · ENTER = SET · ESC = UNDO</span>
+                </div>
+              </div>
+
+              <div class="patch-actions">
+                <button class="key" id="btn-dup"><span class="lamp"></span><span class="key__label">DUPLICATE</span><span class="key__sub">→ EMPTY MEMORY</span></button>
+              </div>
+
+              <div class="select-block">
+                <div class="encoder" id="encoder" tabindex="0" role="slider" aria-label="Select memory" aria-valuemin="1" aria-valuenow="1">
+                  <svg class="encoder__ring" viewBox="0 0 120 120" aria-hidden="true"></svg>
+                  <div class="encoder__knob"><div class="encoder__cap"><span class="encoder__mark"></span></div></div>
+                </div>
+                <div class="select-block__keys">
+                  <button class="key key--small" id="btn-prev" aria-label="Previous memory"><span class="lamp"></span><span class="key__label">◀ PREV</span></button>
+                  <button class="key key--small" id="btn-next" aria-label="Next memory"><span class="lamp"></span><span class="key__label">NEXT ▶</span></button>
+                </div>
+              </div>
+
+              <div class="chain" id="chain"></div>
             </div>
-            <div class="t mem-display__sub" id="mem-sub">BANK — · PRG —</div>
           </div>
+          <div class="ear"></div>
+        </section>
 
-          <div class="name-display">
-            <div class="bezel">
-              <div class="vfd vfd--name"><span id="patch-name">NO PATCH</span><span class="vfd__cursor"></span></div>
+        <!-- U02 · patch editor -->
+        <section class="unit unit--fill" id="u-editor" aria-labelledby="h-editor">
+          <div class="ear"></div>
+          <div class="index"><span class="index__no">02</span><span class="index__label" id="editor-index">EDITOR</span></div>
+          <div class="face face--fill">
+            <div class="face__head">
+              <h2 class="face__label" id="h-editor"><span id="editor-title">PATCH EDITOR</span> <span class="t--faint" id="editor-meta"></span></h2>
+              <span class="t t--faint editor-help" id="editor-help"></span>
             </div>
-            <div class="name-display__meta">
-              <span class="t" id="patch-meta">—</span>
-              <span class="t t--faint">PATCH NAME · 音色名</span>
-            </div>
+            <div class="editor" id="editor"></div>
           </div>
+          <div class="ear"></div>
+        </section>
+      </section>
 
-          <div class="select-block">
-            <div class="encoder" id="encoder" tabindex="0" role="slider" aria-label="Select memory" aria-valuemin="1" aria-valuenow="1">
-              <svg class="encoder__ring" viewBox="0 0 120 120" aria-hidden="true"></svg>
-              <div class="encoder__knob"><div class="encoder__cap"><span class="encoder__mark"></span></div></div>
-            </div>
-            <div class="select-block__keys">
-              <button class="key key--small" id="btn-prev" aria-label="Previous memory"><span class="lamp"></span><span class="key__label">◀ PREV</span></button>
-              <button class="key key--small" id="btn-next" aria-label="Next memory"><span class="lamp"></span><span class="key__label">NEXT ▶</span></button>
-            </div>
-            <div class="t select-block__label">SELECT · 選択 <span class="t--faint">TURN / SCROLL / ←→</span></div>
-          </div>
-        </div>
-
-        <div class="chain-wrap">
-          <div class="chain-wrap__label"><span class="t">SIGNAL PATH</span><span class="t jp">信号経路</span></div>
-          <div class="chain" id="chain"></div>
-        </div>
-      </div>
-      <div class="ear"></div>
-    </section>
-
-    <!-- U03 · MEMORY BANK ────────────────────────────────────────── -->
-    <section class="unit" id="u-bank" aria-labelledby="h-bank">
-      <div class="ear"></div>
-      <div class="index"><span class="index__no">03</span><span class="index__jp">記憶</span></div>
-      <div class="face">
-        <div class="face__head">
-          <h2 class="face__label" id="h-bank">MEMORY BANK <span class="jp">記憶装置</span> <span class="t--faint" id="bank-geom"></span></h2>
-          <div class="face__tools">
-            <div class="meter-block"><div class="meter" id="meter-bank"></div><span class="t" id="meter-bank-txt">—</span></div>
-            <button class="key key--small" id="btn-read"><span class="lamp"></span><span class="key__label">READ ALL</span><span class="key__jp">読込</span></button>
-          </div>
-        </div>
-        <div class="grid" id="bank-grid"></div>
-      </div>
-      <div class="ear"></div>
-    </section>
-
-    <!-- U04 · ARCHIVE ────────────────────────────────────────────── -->
-    <section class="unit" id="u-archive" aria-labelledby="h-archive">
-      <div class="ear"></div>
-      <div class="index"><span class="index__no">04</span><span class="index__jp">保存</span></div>
-      <div class="face">
-        <div class="face__head">
-          <h2 class="face__label" id="h-archive">ARCHIVE · BACKUP / RESTORE <span class="jp">保存・復元</span></h2>
-          <div class="face__tools">
-            <div class="meter-block"><div class="meter" id="meter-io"></div><span class="t" id="meter-io-txt">IDLE</span></div>
-          </div>
-        </div>
-
-        <div class="archive">
-          <div class="archive__col">
-            <div class="module">
-              <div class="module__no">A</div>
-              <div class="module__body">
-                <div class="h">BACKUP</div>
-                <p class="t">READS ALL MEMORIES FROM THE PEDAL · SAVES A .JSON FILE AND A COPY IN THIS BROWSER</p>
-                <button class="key" id="btn-backup"><span class="lamp"></span><span class="key__label">BACKUP</span><span class="key__jp">保存</span></button>
+      <!-- PAGE · BANK ────────────────────────────────────────────── -->
+      <section class="page" id="page-bank" role="tabpanel" aria-labelledby="tab-bank" hidden>
+        <section class="unit unit--fill" id="u-bank" aria-labelledby="h-bank">
+          <div class="ear"></div>
+          <div class="index"><span class="index__no">03</span><span class="index__label">MEMORY</span></div>
+          <div class="face face--fill">
+            <div class="face__head">
+              <h2 class="face__label" id="h-bank">MEMORY BANK <span class="t--faint" id="bank-meta"></span></h2>
+              <div class="face__tools meter-block">
+                <div class="meter" id="meter-bank"></div><span class="t" id="meter-bank-txt">—</span>
+                <button class="key key--small" id="btn-read"><span class="lamp"></span><span class="key__label">READ ALL</span><span class="key__sub">REFRESH NAMES</span></button>
               </div>
             </div>
-            <div class="module">
-              <div class="module__no">B</div>
-              <div class="module__body">
-                <div class="h">LOAD FOR RESTORE</div>
-                <p class="t">OPEN A BACKUP FILE · OR PICK ONE FROM THE LOCAL ARCHIVE →</p>
-                <label class="key" id="btn-load"><span class="lamp"></span><span class="key__label">OPEN FILE</span><span class="key__jp">読込</span>
-                  <input type="file" id="file-input" accept=".json,application/json" hidden>
-                </label>
+            <div class="grid grid--fill" id="bank-grid"></div>
+          </div>
+          <div class="ear"></div>
+        </section>
+      </section>
+
+      <!-- PAGE · UTILITY ─────────────────────────────────────────── -->
+      <section class="page" id="page-utility" role="tabpanel" aria-labelledby="tab-utility" hidden>
+        <section class="unit unit--fill" id="u-utility" aria-label="Utility">
+          <div class="ear"></div>
+          <div class="index"><span class="index__no">04</span><span class="index__label">UTILITY</span></div>
+          <div class="face face--fill face--utility">
+
+            <div class="util-col">
+              <div class="face__head">
+                <h2 class="face__label">ARCHIVE · BACKUP / RESTORE</h2>
+                <div class="face__tools meter-block"><div class="meter" id="meter-io"></div><span class="t" id="meter-io-txt">IDLE</span></div>
+              </div>
+
+              <div class="archive-modules">
+                <div class="module">
+                  <div class="module__no">A</div>
+                  <div class="module__body">
+                    <div class="h">BACKUP</div>
+                    <p class="t">READS ALL MEMORIES FROM THE PEDAL · SAVES A .JSON FILE AND A COPY IN THIS BROWSER</p>
+                    <button class="key" id="btn-backup"><span class="lamp"></span><span class="key__label">BACKUP</span><span class="key__sub">EXPORT → .JSON</span></button>
+                  </div>
+                </div>
+                <div class="module">
+                  <div class="module__no">B</div>
+                  <div class="module__body">
+                    <div class="h">IMPORT FOR RESTORE</div>
+                    <p class="t">OPEN A BACKUP FILE · OR LOAD ONE FROM THE LOCAL ARCHIVE BELOW</p>
+                    <label class="key" id="btn-load"><span class="lamp"></span><span class="key__label">OPEN FILE</span><span class="key__sub">IMPORT .JSON</span>
+                      <input type="file" id="file-input" accept=".json,application/json" hidden>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <div class="archive-box">
+                <div class="list-head"><span class="t">LOCAL ARCHIVE · THIS BROWSER</span><span class="t t--faint" id="archive-count"></span></div>
+                <ol class="archive-list" id="archive-list"></ol>
+              </div>
+
+              <div class="restore" id="restore" hidden>
+                <div class="restore__head">
+                  <div class="restore__src">
+                    <span class="h">RESTORE</span>
+                    <span class="t" id="restore-src">—</span>
+                  </div>
+                  <div class="restore__tools">
+                    <span class="t">SELECT</span>
+                    <button class="key key--tiny" data-sel="diff"><span class="key__label">CHANGED</span></button>
+                    <button class="key key--tiny" data-sel="all"><span class="key__label">ALL</span></button>
+                    <button class="key key--tiny" data-sel="none"><span class="key__label">NONE</span></button>
+                    <span class="t restore__count" id="restore-count">0 SELECTED</span>
+                    <button class="key key--tiny" id="btn-restore-close"><span class="key__label">CLOSE</span></button>
+                  </div>
+                </div>
+                <div class="grid grid--restore" id="restore-grid"></div>
+                <div class="restore__foot">
+                  <p class="t" id="restore-note">CLICK MEMORIES TO SELECT · SELECTED MEMORIES ON THE PEDAL WILL BE OVERWRITTEN</p>
+                  <div class="guard" id="guard">
+                    <button class="key key--warn" id="btn-write" disabled><span class="lamp"></span><span class="key__label">WRITE TO PEDAL</span><span class="key__sub">OVERWRITE</span></button>
+                    <button class="guard__cover" id="guard-cover" aria-label="Lift safety cover to arm write"><span>LIFT TO ARM</span><span class="guard__sub">SAFETY COVER</span></button>
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
 
-          <div class="archive__col archive__col--list">
-            <div class="list-head"><span class="t">LOCAL ARCHIVE · 保管庫</span><span class="t t--faint" id="archive-count"></span></div>
-            <ol class="archive-list" id="archive-list"></ol>
-          </div>
-        </div>
+            <div class="util-col util-col--side">
+              <div class="face__head">
+                <h2 class="face__label">SYSTEM</h2>
+              </div>
+              <div class="bezel">
+                <div class="vfd vfd--info">
+                  <dl class="readout">
+                    <dt>DEVICE</dt><dd id="ro-device-full">— — —</dd>
+                    <dt>SYSTEM</dt><dd id="ro-fw-full">—</dd>
+                    <dt>MEMORY</dt><dd id="ro-mem">—</dd>
+                    <dt>PORT</dt><dd id="ro-port-full">NOT CONNECTED</dd>
+                  </dl>
+                </div>
+              </div>
 
-        <div class="restore" id="restore" hidden>
-          <div class="restore__head">
-            <div class="restore__src">
-              <span class="h">RESTORE</span>
-              <span class="t" id="restore-src">—</span>
-            </div>
-            <div class="restore__tools">
-              <span class="t">SELECT</span>
-              <button class="key key--tiny" data-sel="diff"><span class="key__label">CHANGED</span></button>
-              <button class="key key--tiny" data-sel="all"><span class="key__label">ALL</span></button>
-              <button class="key key--tiny" data-sel="none"><span class="key__label">NONE</span></button>
-              <span class="t restore__count" id="restore-count">0 SELECTED</span>
-              <button class="key key--tiny" id="btn-restore-close"><span class="key__label">CLOSE</span></button>
-            </div>
-          </div>
-          <div class="grid grid--restore" id="restore-grid"></div>
-          <div class="restore__foot">
-            <p class="t" id="restore-note">CLICK MEMORIES TO SELECT · SELECTED MEMORIES ON THE PEDAL WILL BE OVERWRITTEN</p>
-            <div class="guard" id="guard">
-              <button class="key key--warn" id="btn-write" disabled><span class="lamp"></span><span class="key__label">WRITE TO PEDAL</span><span class="key__jp">書込</span></button>
-              <button class="guard__cover" id="guard-cover" aria-label="Lift safety cover to arm write"><span>LIFT TO ARM</span><span class="jp">安全カバー</span></button>
+              <div class="face__head face__head--log">
+                <h2 class="face__label">MIDI LOG</h2>
+                <button class="key key--tiny" id="btn-log-clear"><span class="key__label">CLEAR</span></button>
+              </div>
+              <ol class="log__lines" id="log"></ol>
+
+              <p class="t t--faint credits">SYSEX PROTOCOL REVERSE-ENGINEERED BY THE COMMUNITY (ZOOM-ZT2 · ZOOM-EXPLORER) · NOT AFFILIATED WITH ZOOM CORPORATION · CHROME / CHROMIUM / EDGE · WEB MIDI + SYSEX</p>
             </div>
           </div>
-        </div>
-      </div>
-      <div class="ear"></div>
-    </section>
+          <div class="ear"></div>
+        </section>
+      </section>
+    </main>
+  </div>
 
-    <!-- U05 · MIDI LOG ───────────────────────────────────────────── -->
-    <section class="unit unit--slim" id="u-log" aria-labelledby="h-log">
-      <div class="ear"></div>
-      <div class="index"><span class="index__no">05</span><span class="index__jp">記録</span></div>
-      <div class="face">
-        <details class="log">
-          <summary class="face__label" id="h-log">MIDI LOG · 通信記録 <span class="t--faint">CLICK TO OPEN</span></summary>
-          <div class="log__tools">
-            <button class="key key--tiny" id="btn-log-clear"><span class="key__label">CLEAR</span></button>
-          </div>
-          <ol class="log__lines" id="log"></ol>
-        </details>
-      </div>
-      <div class="ear"></div>
-    </section>
-
-    <footer class="rack__foot">
-      <span>SYSEX PROTOCOL REVERSE-ENGINEERED BY THE COMMUNITY (ZOOM-ZT2 · ZOOM-EXPLORER) · NOT AFFILIATED WITH ZOOM CORPORATION</span>
-      <span>CHROME / CHROMIUM / EDGE · WEB MIDI + SYSEX</span>
-    </footer>
-  </main>
+  <dialog class="dialog dialog--library" id="library" aria-labelledby="lib-title">
+    <div class="dialog__plate lib__plate"><span class="t">EFFECT LIBRARY</span><span class="t" id="lib-count"></span></div>
+    <div class="lib__head">
+      <h3 class="dialog__title" id="lib-title"></h3>
+      <label class="lib__search">
+        <span class="t">SEARCH</span>
+        <input id="lib-search" type="search" placeholder="NAME OR CATEGORY" autocomplete="off" spellcheck="false">
+      </label>
+    </div>
+    <div class="lib__body">
+      <nav class="lib__cats" id="lib-cats" aria-label="Categories"></nav>
+      <div class="lib__list" id="lib-list" role="listbox" aria-label="Effects"></div>
+    </div>
+    <div class="dialog__keys">
+      <span class="t t--faint lib__hint">TYPE TO SEARCH · ↑↓ SELECT · ENTER OR CLICK = ADD · ESC = CLOSE</span>
+      <button class="key" data-lib="cancel"><span class="lamp"></span><span class="key__label">CANCEL</span></button>
+    </div>
+  </dialog>
 
   <dialog class="dialog" id="dialog">
-    <div class="dialog__plate"><span class="t">CONFIRM · 確認</span></div>
+    <div class="dialog__plate"><span class="t">CONFIRM</span></div>
     <h3 class="dialog__title"></h3>
     <div class="dialog__body"></div>
     <div class="dialog__keys">

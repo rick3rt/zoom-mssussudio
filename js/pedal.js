@@ -11,6 +11,9 @@
 //   45 00 00 <bank 2> <program 2> <len 2> <packed> <crc 5>  (write a memory) → 00 00
 //   33                   current bank/program  → B0 00 00, B0 20 <bank>, C0 <program>
 //   64 13                current edit buffer   → 64 12 01 <len 2> <packed> <crc 5>
+//   28 <packed>          replace the edit buffer with a whole patch (no length, no CRC; as zoom-explorer sends it)
+//   64 20 00 <slot> <n> <value 5×7 bits>       edit the current patch (n: 0 on/off, 1 effect ID, 2.. parameters)
+//                                              → 64 20 01 … (ack); the pedal sends 64 20 00 … when its own knobs move
 //
 // A transport is { send(bytes), onmessage: (Uint8Array) => void, close() }.
 
@@ -42,7 +45,7 @@ export class Pedal {
   identity = null;
   info = null; // { count, size, bankSize }
 
-  // handlers: log(dir, bytes), program(index), dump(index, bytes), current(bytes), disconnect()
+  // handlers: log(dir, bytes), program(index), dump(index, bytes), current(bytes), param(slot, n, value, isAck), disconnect()
   constructor(transport, handlers = {}) {
     this.#t = transport;
     this.on = handlers;
@@ -90,6 +93,11 @@ export class Pedal {
       const index = u14(bytes[7], bytes[8]) * this.info.bankSize + u14(bytes[9], bytes[10]);
       const frame = this.#frame(bytes, 11);
       if (frame.crcOk) this.on.dump?.(index, frame.bytes);
+    } else if (this.#isZoom(bytes) && bytes[4] === 0x64 && bytes[5] === 0x20 && bytes[6] <= 0x01 && bytes[7] < 0x10 && bytes.length >= 15) {
+      // effect value changed (01 = ack of our edit, 00 = the user turned a knob on the pedal);
+      // slots 0x5F (name) and 0x64 (patch settings) are not effects
+      const value = bytes[9] | (bytes[10] << 7) | (bytes[11] << 14) | (bytes[12] << 21);
+      this.on.param?.(bytes[7], bytes[8], value, bytes[6] === 0x01);
     } else if (this.#isZoom(bytes) && bytes[4] === 0x64 && bytes[5] === 0x12) {
       const frame = this.#frame(bytes, 7);
       if (frame.crcOk) this.on.current?.(frame.bytes);
@@ -101,13 +109,15 @@ export class Pedal {
   }
 
   // One request at a time: the pedal answers in order and replies are not tagged.
-  #request(bytes, match, { timeout = 2500, what = 'request' } = {}) {
+  // optional: the answer may never come; resolve with null after the timeout.
+  #request(bytes, match, { timeout = 2500, what = 'request', optional = false } = {}) {
     const run = () => new Promise((resolve, reject) => {
       const w = { match, resolve, reject };
       w.timer = setTimeout(() => {
         const i = this.#waiting.indexOf(w);
         if (i !== -1) this.#waiting.splice(i, 1);
-        reject(new PedalError(`No answer from the pedal (${what})`));
+        if (optional) resolve(null);
+        else reject(new PedalError(`No answer from the pedal (${what})`));
       }, timeout);
       this.#waiting.push(w);
       try { this.#send(bytes); } catch (e) {
@@ -204,6 +214,28 @@ export class Pedal {
   async readCurrent() {
     const r = await this.#zoom([0x64, 0x13], (b) => b[4] === 0x64 && b[5] === 0x12, { what: 'current patch' });
     return this.#frame(r, 7);
+  }
+
+  // Replaces the pedal's edit buffer with a whole patch: it plays at once, nothing
+  // is stored. Used for renaming and reordering. Not every pedal acknowledges
+  // this, so wait briefly for an answer and carry on without one.
+  async writeCurrent(bytes) {
+    if (!this.info) throw new PedalError('Read the memory geometry first');
+    if (bytes.length > this.info.size) throw new PedalError(`Patch is ${bytes.length} bytes; the edit buffer holds ${this.info.size}`);
+    const data = new Uint8Array(this.info.size);
+    data.set(bytes);
+    const r = await this.#zoom([0x28, ...pack(data)], (b) => b[4] === 0x00, { what: 'write edit buffer', timeout: 400, optional: true });
+    if (r && r[5] !== 0x00) throw new PedalError(`The pedal rejected the patch (code ${hex([r[5]])})`);
+  }
+
+  // Changes one value of the current patch (edit buffer only, nothing is stored).
+  // n: 0 = on/off, 2.. = parameter 1… Fire and forget: knob drags send many of these.
+  setEffectValue(slot, n, value) {
+    if (!Number.isInteger(slot) || slot < 0 || slot > 15) throw new PedalError(`Effect slot ${slot} is out of range`);
+    if (!Number.isInteger(n) || n < 0 || n > 0x7f || n === 1) throw new PedalError(`Effect value number ${n} is not editable`);
+    if (!Number.isInteger(value) || value < 0 || value > 0xfffff) throw new PedalError(`Effect value ${value} is out of range`);
+    this.#send([0xf0, ZOOM, 0x00, this.device, 0x64, 0x20, 0x00, slot, n,
+      value & 0x7f, (value >> 7) & 0x7f, (value >> 14) & 0x7f, (value >> 21) & 0x7f, 0x00, 0xf7]);
   }
 
   // Read a memory, retrying once on a timeout or a CRC mismatch.

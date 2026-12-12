@@ -4,13 +4,14 @@
 // app always uses what the pedal reports.
 
 import { pack, unpack, crc32, crcToSysex, crcFromSysex, lo7, hi7, u14 } from './sysex.js';
-import { buildPatch } from './ptcf.js';
-import { EFFECT_NAMES } from './effects-ms70cdrp.js';
+import { buildPatch, withEffectValue } from './ptcf.js';
+import { EFFECT_IDS, effectInfo } from './effects-ms70cdrp.js';
 
 const COUNT = 50;
 const BANK = 10;
 const SIZE = 848;
 const DEV = 0x6e;
+const LINE_SEL = 0x07000f00;
 
 const NAMES = [
   'Glass Hall', 'Tape Echoes', 'Slow Tide', 'Night Bus', 'Kyoto Rain', 'Shimmer 7', 'Dub Plate',
@@ -27,7 +28,7 @@ function rng(seed) {
 
 function seedMemories() {
   const r = rng(70);
-  const byCat = (cat) => [...EFFECT_NAMES.keys()].filter((id) => id >>> 24 === cat && id !== 0x07000ff0);
+  const byCat = (cat) => EFFECT_IDS.filter((id) => id >>> 24 === cat && effectInfo(id).params.length > 0);
   const pick = (list) => list[Math.floor(r() * list.length)];
   const mod = byCat(0x06), sfx = byCat(0x07), dly = byCat(0x08), rev = byCat(0x09), flt = byCat(0x02), dyn = byCat(0x01);
   return Array.from({ length: COUNT }, (_, i) => {
@@ -41,7 +42,16 @@ function seedMemories() {
     if (r() < 0.6) chain.push(pick(dly));
     chain.push(pick(rev));
     const on = chain.map(() => r() > 0.15);
-    mem.set(buildPatch(NAMES[i], chain.slice(0, 6), on));
+    if (i === 6) { // one patch with a LINE SELECTOR (off) in the middle, to show the bypass
+      chain.splice(1, 0, LINE_SEL);
+      on.splice(1, 0, false);
+    }
+    // defaults from the effect map, nudged a little so patches differ
+    const params = chain.map((id) => effectInfo(id).params.map((p) => {
+      if (p.max < 4 || r() < 0.5) return p.def;
+      return Math.max(0, Math.min(p.max, Math.round(p.def + (r() - 0.5) * p.max * 0.4)));
+    }));
+    mem.set(buildPatch(NAMES[i], chain.slice(0, 6), on, params));
     return mem;
   });
 }
@@ -50,17 +60,20 @@ export function createSimTransport({ latency = 4 } = {}) {
   const memories = seedMemories();
   let current = 0;
   let bankLsb = 0;
+  let edit = memories[0].slice(); // edit buffer: the loaded patch plus unsaved edits
   const t = {
     kind: 'sim',
     name: 'SIMULATED MS-70CDR+',
     onmessage: null,
     ondisconnect: null,
     memories,
+    get editBuffer() { return edit; },
     send(bytes) { setTimeout(() => handle(Uint8Array.from(bytes)), latency); },
     close() { t.onmessage = null; },
     // Emulates the user stepping patches with the pedal's footswitches.
     footswitch(step) {
       current = (current + step + COUNT) % COUNT;
+      edit = memories[current].slice();
       reply([0xb0, 0x00, 0x00]);
       reply([0xb0, 0x20, Math.floor(current / BANK)]);
       reply([0xc0, current % BANK]);
@@ -75,7 +88,7 @@ export function createSimTransport({ latency = 4 } = {}) {
   function handle(m) {
     const s = m[0] & 0xf0;
     if (s === 0xb0 && m[1] === 0x20) { bankLsb = m[2]; return; }
-    if (s === 0xc0) { current = Math.min(COUNT - 1, bankLsb * BANK + m[1]); return; }
+    if (s === 0xc0) { current = Math.min(COUNT - 1, bankLsb * BANK + m[1]); edit = memories[current].slice(); return; }
     if (m[0] !== 0xf0) return;
 
     if (m[1] === 0x7e && m[3] === 0x06 && m[4] === 0x01) {
@@ -111,7 +124,14 @@ export function createSimTransport({ latency = 4 } = {}) {
       memories[i] = data;
       return ack();
     }
-    if (cmd === 0x64 && m[5] === 0x13) return zoom(0x64, 0x12, 0x01, ...frame(memories[current]));
+    if (cmd === 0x64 && m[5] === 0x13) return zoom(0x64, 0x12, 0x01, ...frame(edit));
+    if (cmd === 0x28) { edit = unpack(m.slice(5, m.length - 1), SIZE); return; } // no answer: the real pedal's reply is unknown
+    if (cmd === 0x64 && m[5] === 0x20 && m[6] === 0x00 && m.length === 15) {
+      const [slot, n] = [m[7], m[8]];
+      const value = m[9] | (m[10] << 7) | (m[11] << 14) | (m[12] << 21);
+      if (slot < 0x10 && n !== 1) edit = withEffectValue(edit, slot, n, value);
+      return zoom(0x64, 0x20, 0x01, ...m.slice(7, 14));
+    }
     return ack(0x01);
   }
 

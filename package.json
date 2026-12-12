@@ -2,9 +2,9 @@
   "name": "zoom-mssussudio",
   "private": true,
   "type": "module",
-  "description": "Browser dashboard for the ZOOM MS-70CDR+: patch select, backup and restore over Web MIDI",
+  "description": "Browser dashboard for the ZOOM MS-70CDR+: patch editing, backup and restore over Web MIDI",
   "scripts": {
-    "start": "python3 -m http.server 8070 --bind 127.0.0.1",
+    "start": "python3 tools/serve.py 8070",
     "test": "node --test"
   }
 }
