@@ -82,7 +82,10 @@ export function parsePatch(bytes) {
     // slot 0 with ID 0 is the BLANK placeholder Handy Guitar Lab adds
     .filter((fx) => fx.id !== 0);
   const name = (nameBlock ? ascii(nameBlock) : '') || shortName;
-  return { valid: true, size: l.size, name, shortName, effects };
+  // the effect the pedal's display shows (PRM2 edit slot), null when unknown
+  const edit = prm2Info(bytes)?.editSlot;
+  const editSlot = edit != null && effects.some((fx) => fx.slot === edit) ? edit : null;
+  return { valid: true, size: l.size, name, shortName, effects, editSlot };
 }
 
 // Returns a copy of the patch with one effect value changed, using the same
@@ -199,6 +202,24 @@ export function prm2Info(bytes) {
   const p = bytes.subarray(b.offset, b.offset + b.length);
   const out = { editSlot: readBits(p, PRM2_EDIT_SLOT), editBits: p[11] | (p[12] << 8) };
   for (const [k, parts] of Object.entries(PRM2_MASKS)) out[k] = readBits(p, parts);
+  return out;
+}
+
+// Returns a copy of the patch with another effect on the pedal's display
+// (PRM2 edit slot), as the pedal stores it when you turn its effect selector.
+export function withEditSlot(bytes, slot) {
+  const l = layout(bytes);
+  const b = l?.blocks.PRM2;
+  if (!b || b.length <= 23 || slot < 0 || slot >= l.slots || l.slots > 6) return bytes;
+  const out = bytes.slice();
+  const p = out.subarray(b.offset, b.offset + b.length);
+  const edit = readBits(p, PRM2_EDIT_SLOT);
+  if ((p[11] | (p[12] << 8)) === editPattern(edit, l.slots)) {
+    const np = editPattern(slot, l.slots);
+    p[11] = np & 0xff;
+    p[12] = np >> 8;
+  }
+  writeBits(p, PRM2_EDIT_SLOT, slot);
   return out;
 }
 

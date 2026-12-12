@@ -93,6 +93,9 @@ export class Pedal {
       const index = u14(bytes[7], bytes[8]) * this.info.bankSize + u14(bytes[9], bytes[10]);
       const frame = this.#frame(bytes, 11);
       if (frame.crcOk) this.on.dump?.(index, frame.bytes);
+    } else if (this.#isZoom(bytes) && bytes[4] === 0x64 && bytes[5] === 0x20 && bytes[6] <= 0x01 && bytes[7] === 0x64 && bytes[8] === 0x01 && bytes.length >= 15) {
+      // the effect on the pedal's display changed (00 = turned on the pedal, 01 = ack of selectEffect)
+      this.on.effect?.(bytes[9], bytes[6] === 0x01);
     } else if (this.#isZoom(bytes) && bytes[4] === 0x64 && bytes[5] === 0x20 && bytes[6] <= 0x01 && bytes[7] < 0x10 && bytes.length >= 15) {
       // effect value changed (01 = ack of our edit, 00 = the user turned a knob on the pedal);
       // slots 0x5F (name) and 0x64 (patch settings) are not effects
@@ -236,6 +239,13 @@ export class Pedal {
     if (!Number.isInteger(value) || value < 0 || value > 0xfffff) throw new PedalError(`Effect value ${value} is out of range`);
     this.#send([0xf0, ZOOM, 0x00, this.device, 0x64, 0x20, 0x00, slot, n,
       value & 0x7f, (value >> 7) & 0x7f, (value >> 14) & 0x7f, (value >> 21) & 0x7f, 0x00, 0xf7]);
+  }
+
+  // Shows an effect of the current patch on the pedal's display, as turning its
+  // effect selector does (zoom-explorer setCurrentEffectSlot: 64 20 00 64 01 <slot>).
+  selectEffect(slot) {
+    if (!Number.isInteger(slot) || slot < 0 || slot > 15) throw new PedalError(`Effect slot ${slot} is out of range`);
+    this.#send([0xf0, ZOOM, 0x00, this.device, 0x64, 0x20, 0x00, 0x64, 0x01, slot, 0x00, 0x00, 0x00, 0x00, 0xf7]);
   }
 
   // Read a memory, retrying once on a timeout or a CRC mismatch.

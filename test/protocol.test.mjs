@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pack, unpack, crc32, crcToSysex, crcFromSysex, sameBytes } from '../js/sysex.js';
-import { parsePatch, buildPatch, decodeEntry, encodeEntry, withEffectValue, withName, withOrder, prm2Info, isEmptyPatch, withEffectAdded, withEffectRemoved, MAX_EFFECTS, PARAM_WIDTHS } from '../js/ptcf.js';
+import { parsePatch, buildPatch, decodeEntry, encodeEntry, withEffectValue, withName, withOrder, prm2Info, isEmptyPatch, withEffectAdded, withEffectRemoved, withEditSlot, MAX_EFFECTS, PARAM_WIDTHS } from '../js/ptcf.js';
 import { effectInfo, EFFECT_IDS, effectName } from '../js/effects-ms70cdrp.js';
 import { dspOf } from '../js/dsp-ms70cdrp.js';
 import { Pedal } from '../js/pedal.js';
@@ -138,6 +138,25 @@ test('live effect edits change the edit buffer, not the stored memory', async ()
   assert.deepEqual(acks, [[before.slot, 2, 42, true], [before.slot, 0, 0, true]]);
   assert.equal(parsePatch(sim.memories[0]).effects[0].params[0], before.params[0], 'stored memory unchanged');
   assert.throws(() => pedal.setEffectValue(0, 1, 5), /not editable/);
+});
+
+test('selecting an effect moves the display, not the sound', async () => {
+  const { sim, pedal } = await connect();
+  pedal.select(13);
+  const before = (await pedal.readCurrent()).bytes;
+  assert.equal(parsePatch(before).editSlot, 0);
+  const seen = [];
+  pedal.on.effect = (slot, isAck) => seen.push([slot, isAck]);
+  pedal.selectEffect(3);
+  const after = (await pedal.readCurrent()).bytes;
+  const p = parsePatch(after);
+  assert.equal(p.editSlot, 3);
+  assert.deepEqual(p.effects, parsePatch(before).effects, 'effects untouched');
+  assert.deepEqual(prm2Info(after).editBits, prm2Info(withEditSlot(before, 3)).editBits);
+  sim.turnEffect(5); // the effect selector turned on the pedal
+  await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual(seen, [[3, true], [5, false]]);
+  assert.throws(() => pedal.selectEffect(16), /out of range/);
 });
 
 test('rename sets the long and the short name', () => {

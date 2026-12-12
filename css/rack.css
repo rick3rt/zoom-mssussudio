@@ -505,6 +505,17 @@ button.slot:focus-visible { outline: 1px solid var(--olive-hi); outline-offset: 
 .slot.is-skipped .slot__name, .slot.is-skipped .slot__no { color: var(--cream-dim); }
 .slot.is-skipped .led { opacity: 0.35; }
 
+/* the effect on the pedal's display: a lit bar on top, ON PEDAL under the slot */
+.slot.is-shown, .strip.is-shown { border-color: var(--olive-mid); }
+.slot.is-shown::before, .strip.is-shown::before {
+  content: ""; position: absolute; left: -1px; right: -1px; top: -1px; height: 3px;
+  background: var(--olive-hi); box-shadow: 0 0 6px var(--olive-glow); border-radius: 2px 2px 0 0;
+}
+.slot.is-shown::after {
+  content: "ON PEDAL"; position: absolute; left: 50%; top: calc(100% + 5px); transform: translateX(-50%);
+  font: 500 8px/1 var(--f-mono); letter-spacing: 0.16em; color: var(--olive-hi); white-space: nowrap;
+}
+
 /* ── U02 patch editor ─────────────────────────────────────────── */
 
 .editor-help { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }

@@ -4,7 +4,7 @@
 // app always uses what the pedal reports.
 
 import { pack, unpack, crc32, crcToSysex, crcFromSysex, lo7, hi7, u14 } from './sysex.js';
-import { buildPatch, withEffectValue } from './ptcf.js';
+import { buildPatch, withEffectValue, withEditSlot } from './ptcf.js';
 import { EFFECT_IDS, effectInfo } from './effects-ms70cdrp.js';
 
 const COUNT = 50;
@@ -76,6 +76,11 @@ export function createSimTransport({ latency = 4 } = {}) {
     get editBuffer() { return edit; },
     send(bytes) { setTimeout(() => handle(Uint8Array.from(bytes)), latency); },
     close() { t.onmessage = null; },
+    // Emulates the user turning the pedal's effect selector.
+    turnEffect(slot) {
+      edit = withEditSlot(edit, slot);
+      zoom(0x64, 0x20, 0x00, 0x64, 0x01, slot, 0x00, 0x00, 0x00, 0x00);
+    },
     // Emulates the user stepping patches with the pedal's footswitches.
     footswitch(step) {
       current = (current + step + COUNT) % COUNT;
@@ -132,6 +137,10 @@ export function createSimTransport({ latency = 4 } = {}) {
     }
     if (cmd === 0x64 && m[5] === 0x13) return zoom(0x64, 0x12, 0x01, ...frame(edit));
     if (cmd === 0x28) { edit = unpack(m.slice(5, m.length - 1), SIZE); return; } // no answer: the real pedal's reply is unknown
+    if (cmd === 0x64 && m[5] === 0x20 && m[6] === 0x00 && m[7] === 0x64 && m[8] === 0x01 && m.length === 15) {
+      edit = withEditSlot(edit, m[9]); // show another effect on the display
+      return zoom(0x64, 0x20, 0x01, ...m.slice(7, 14));
+    }
     if (cmd === 0x64 && m[5] === 0x20 && m[6] === 0x00 && m.length === 15) {
       const [slot, n] = [m[7], m[8]];
       const value = m[9] | (m[10] << 7) | (m[11] << 14) | (m[12] << 21);

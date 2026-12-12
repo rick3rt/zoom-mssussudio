@@ -168,6 +168,13 @@ function handlers() {
       if (index === state.current) renderPatch();
     },
     current: (bytes) => { state.live = parsePatch(bytes); renderPatch(); },
+    effect: (slot, isAck) => {
+      if (isAck || state.pending != null) return;
+      const patch = editablePatch();
+      if (!patch?.effects.some((e) => e.slot === slot)) return;
+      patch.editSlot = slot; // effect selector turned on the pedal
+      renderPatch();
+    },
     param: (slot, n, value, isAck) => {
       if (isAck) return; // echo of our own edit: local state is already ahead of it
       const fx = effectAt(slot);
@@ -407,6 +414,7 @@ function renderChain(patch, linked) {
   const slots = Math.max(MAX_SLOTS, fx.length);
   const route = routing(patch);
   const clickable = linked && canEdit();
+  const shown = patch?.editSlot ?? null;
   const parts = [s('svg', { class: 'chain__route', 'aria-hidden': 'true' }), h('div', { class: 'jack' }, h('span', { class: 'jack__socket' }), 'IN')];
   for (let i = 0; i < slots; i++) {
     const e = fx[i];
@@ -419,19 +427,20 @@ function renderChain(patch, linked) {
       continue;
     }
     const isSel = route.isSel(i);
+    const isShown = e.slot === shown;
     const tag = skipped ? h('span', { class: 'slot__tag' }, 'SKIPPED')
       : isSel ? h('span', { class: `slot__tag${e.on ? ' slot__tag--ok' : ''}` }, e.on ? '→ NEXT' : '→ OUTPUT')
         : h('span', { class: 'slot__cat' }, CATEGORY[e.id >>> 24] ?? 'FX');
     const state_ = skipped ? 'skipped: a LINE SEL before it is off, so this effect is not heard' : e.on ? 'on' : 'off';
     const fork = route.forks.indexOf(i);
     parts.push(h('button', {
-      class: `slot${e.on ? '' : ' is-off'}${skipped ? ' is-skipped' : ''}${isSel ? ' is-linesel' : ''}`,
+      class: `slot${e.on ? '' : ' is-off'}${skipped ? ' is-skipped' : ''}${isSel ? ' is-linesel' : ''}${isShown ? ' is-shown' : ''}`,
       type: 'button',
       disabled: !clickable,
-      'aria-pressed': String(e.on),
+      'aria-current': isShown ? 'true' : null,
       'data-fork': fork === -1 ? null : fork === 0 ? 'live' : 'dead',
-      title: `${e.name} · ${state_}${clickable ? ' · click to switch on/off' : ''}`,
-      onclick: () => toggleEffect(e.slot),
+      title: `${e.name} · ${state_}${isShown ? ' · on the pedal display' : ''}${clickable ? ' · click to show it on the pedal' : ''}`,
+      onclick: () => showEffect(e.slot),
     },
       h('div', { class: 'slot__top' }, h('span', { class: 'slot__no' }, pad(i + 1)), tag, h('i', { class: `led${e.on ? ' on' : ''}` })),
       h('div', { class: 'slot__name' }, e.name)));
@@ -475,7 +484,7 @@ function drawChainRoute() {
 
 // ── U02 patch editor (horizontal strips) ──────────────────────────────────
 
-const ed = { key: null, routeKey: null, strips: new Map() };
+const ed = { key: null, routeKey: null, strips: new Map(), dragEnd: 0 };
 let drag = null;
 
 function renderEditor() {
@@ -489,8 +498,8 @@ function renderEditor() {
   $('editor-title').textContent = build ? 'PATCH BUILDER' : 'PATCH EDITOR';
   $('editor-index').textContent = build ? 'BUILDER' : 'EDITOR';
   $('editor-help').textContent = build
-    ? 'ADD = PICK FROM THE EFFECT LIBRARY · DELETE TWICE TO REMOVE · DRAG AN EFFECT HEADER TO MOVE IT · DRAG KNOB · DOUBLE-CLICK = DEFAULT'
-    : 'DRAG KNOB · SHIFT = FINE · WHEEL = STEP · DOUBLE-CLICK = DEFAULT · DRAG AN EFFECT HEADER TO MOVE IT';
+    ? 'ADD = PICK FROM THE EFFECT LIBRARY · DELETE TWICE TO REMOVE · CLICK A HEADER = SHOW ON PEDAL · DRAG IT = MOVE'
+    : 'DRAG KNOB · SHIFT = FINE · DOUBLE-CLICK = DEFAULT · CLICK AN EFFECT HEADER = SHOW ON PEDAL · DRAG IT = MOVE';
   el.classList.toggle('is-build', build);
   renderDsp(build ? patch : null);
   $('editor-meta').textContent = !linked ? '· OFFLINE' : !patch ? '· NO PATCH'
@@ -510,6 +519,7 @@ function renderEditor() {
     const skipped = route.skipped(pos);
     st.el.classList.toggle('is-off', !fx.on);
     st.el.classList.toggle('is-skipped', skipped);
+    st.el.classList.toggle('is-shown', fx.slot === patch.editSlot);
     st.sw.setAttribute('aria-checked', String(fx.on));
     st.sw.querySelector('.switch__txt').textContent = fx.on ? 'ON' : 'OFF';
     st.sw.disabled = locked;
@@ -581,7 +591,12 @@ function buildStrip(fx, pos) {
     return knob.el;
   });
   const el = h('article', { class: `strip${fx.on ? '' : ' is-off'}`, 'data-slot': fx.slot, style: `grid-column: ${pos + 1}` },
-    h('header', { class: 'strip__head', onpointerdown: (e) => startDrag(e, fx.slot) },
+    h('header', {
+      class: 'strip__head',
+      title: 'Click to show this effect on the pedal · drag sideways to move it',
+      onpointerdown: (e) => startDrag(e, fx.slot),
+      onclick: (e) => { if (!e.target.closest('.switch, .strip__del') && performance.now() - ed.dragEnd > 250) showEffect(fx.slot); },
+    },
       h('span', { class: 'strip__grip', title: 'Drag to move this effect' }),
       h('span', { class: 'strip__no' }, pad(pos + 1)),
       h('h3', { class: 'strip__name', title: `${fx.name} · ID ${fx.id.toString(16).padStart(8, '0').toUpperCase()}` }, fx.name),
@@ -727,6 +742,7 @@ function startDrag(e, slot) {
     const d = drag;
     if (!d) return;
     drag = null;
+    if (d.started) ed.dragEnd = performance.now(); // the click that ends a drag does not select
     head.removeEventListener('pointermove', move);
     head.removeEventListener('pointerup', up);
     head.removeEventListener('pointercancel', cancel);
@@ -746,6 +762,19 @@ function startDrag(e, slot) {
 }
 
 // ── live editing (edit buffer) ────────────────────────────────────────────
+
+// Puts an effect on the pedal's display, as its effect selector does. The
+// sound does not change.
+function showEffect(slot) {
+  const p = state.pedal;
+  const patch = editablePatch();
+  const pos = patch?.effects.findIndex((e) => e.slot === slot) ?? -1;
+  if (pos === -1 || !canEdit()) return;
+  try { p.selectEffect(slot); } catch (e) { fail(e, 'SELECT FAILED'); return; }
+  patch.editSlot = slot;
+  setStatus(`ON THE PEDAL · ${pad(pos + 1)} ${patch.effects[pos].name}`);
+  renderPatch();
+}
 
 function toggleEffect(slot) {
   const fx = effectAt(slot);
