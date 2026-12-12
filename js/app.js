@@ -320,12 +320,21 @@ function renderSystem() {
 // LINE SELECTOR (ZOOM effect list): OFF sends its input straight to the
 // outputs, ON passes it to the next effect. So while it is off, every effect
 // after it is out of the signal path, whatever its own switch says.
+// A patch can hold more than one (the manual allows one, the pedal keeps
+// more): each one that is off forks to the outputs, and the first of those
+// takes the signal there, so forks after it are skipped with the rest.
 
 function routing(patch) {
   const fx = patch?.effects ?? [];
-  const at = fx.findIndex((e) => e.name === 'LineSel');
-  const cut = at !== -1 && !fx[at].on && at < fx.length - 1 ? at + 1 : -1;
-  return { at, cut, skipped: (pos) => cut !== -1 && pos >= cut, count: cut === -1 ? 0 : fx.length - cut };
+  const sels = fx.flatMap((e, i) => (e.name === 'LineSel' ? [i] : []));
+  const forks = sels.filter((i) => !fx[i].on && i < fx.length - 1); // the last effect goes to OUT anyway
+  const cut = forks.length ? forks[0] + 1 : -1;
+  return {
+    forks, cut,
+    isSel: (pos) => sels.includes(pos),
+    skipped: (pos) => cut !== -1 && pos >= cut,
+    count: cut === -1 ? 0 : fx.length - cut,
+  };
 }
 
 // ── rendering: U01 current memory ─────────────────────────────────────────
@@ -409,15 +418,18 @@ function renderChain(patch, linked) {
         h('div', { class: 'slot__name' }, 'EMPTY')));
       continue;
     }
-    const isSel = i === route.at;
-    const tag = isSel ? h('span', { class: `slot__tag${e.on ? ' slot__tag--ok' : ''}` }, e.on ? '→ NEXT' : '→ OUTPUT')
-      : skipped ? h('span', { class: 'slot__tag' }, 'SKIPPED') : h('span', { class: 'slot__cat' }, CATEGORY[e.id >>> 24] ?? 'FX');
-    const state_ = skipped ? 'skipped: LINE SEL is off, so this effect is not heard' : e.on ? 'on' : 'off';
+    const isSel = route.isSel(i);
+    const tag = skipped ? h('span', { class: 'slot__tag' }, 'SKIPPED')
+      : isSel ? h('span', { class: `slot__tag${e.on ? ' slot__tag--ok' : ''}` }, e.on ? '→ NEXT' : '→ OUTPUT')
+        : h('span', { class: 'slot__cat' }, CATEGORY[e.id >>> 24] ?? 'FX');
+    const state_ = skipped ? 'skipped: a LINE SEL before it is off, so this effect is not heard' : e.on ? 'on' : 'off';
+    const fork = route.forks.indexOf(i);
     parts.push(h('button', {
       class: `slot${e.on ? '' : ' is-off'}${skipped ? ' is-skipped' : ''}${isSel ? ' is-linesel' : ''}`,
       type: 'button',
       disabled: !clickable,
       'aria-pressed': String(e.on),
+      'data-fork': fork === -1 ? null : fork === 0 ? 'live' : 'dead',
       title: `${e.name} · ${state_}${clickable ? ' · click to switch on/off' : ''}`,
       onclick: () => toggleEffect(e.slot),
     },
@@ -432,25 +444,32 @@ function renderChain(patch, linked) {
   drawChainRoute();
 }
 
-// The LINE SEL → OUTPUT route, drawn over the chain once it is laid out.
+// The LINE SEL → OUTPUT routes, drawn over the chain once it is laid out:
+// the live one from the first LINE SEL that is off, a dashed (dead) riser
+// from each one after it, joining the same lane.
 function drawChainRoute() {
   const chain = $('chain');
   const svg = chain.querySelector('.chain__route');
   if (!svg) return;
   svg.replaceChildren();
-  const a = chain.querySelector('.slot.is-linesel');
+  const a = chain.querySelector('.slot[data-fork="live"]');
   const b = chain.querySelector('.jack--out .jack__socket');
   if (!chain.classList.contains('has-bypass') || !a || !b || !chain.offsetWidth) return;
-  const x1 = a.offsetLeft + a.offsetWidth / 2, y1 = a.offsetTop;
-  const x2 = b.offsetLeft + b.offsetWidth / 2, y2 = b.offsetTop;
+  const mid = (n) => n.offsetLeft + n.offsetWidth / 2;
+  const x1 = mid(a), y1 = a.offsetTop;
+  const x2 = mid(b), y2 = b.offsetTop;
   const lane = 5;
+  const dead = [...chain.querySelectorAll('.slot[data-fork="dead"]')];
   svg.setAttribute('viewBox', `0 0 ${chain.offsetWidth} ${chain.offsetHeight}`);
   svg.append(
     s('path', { d: `M${x1} ${y1} V${lane} H${x2} V${y2 - 2}` }),
     s('path', { class: 'route-arrow', d: `M${x2 - 4} ${y2 - 7} H${x2 + 4} L${x2} ${y2 - 1} Z` }),
+    ...dead.map((d) => s('path', { class: 'route-dead', d: `M${mid(d)} ${d.offsetTop} V${lane + 1}` })),
   );
-  const t = s('text', { x: (x1 + x2) / 2, y: lane + 10, 'text-anchor': 'middle' });
-  t.textContent = 'LINE SEL OFF · DIRECT TO OUTPUT';
+  // the label sits on the lane between the live fork and the next riser
+  const end = dead.length ? mid(dead[0]) : x2;
+  const t = s('text', { x: (x1 + end) / 2, y: lane + 10, 'text-anchor': 'middle' });
+  t.textContent = end - x1 > 230 ? 'LINE SEL OFF · DIRECT TO OUTPUT' : 'DIRECT TO OUTPUT';
   svg.append(t);
 }
 
@@ -495,17 +514,17 @@ function renderEditor() {
     st.sw.querySelector('.switch__txt').textContent = fx.on ? 'ON' : 'OFF';
     st.sw.disabled = locked;
     if (st.del) st.del.disabled = locked;
-    const isSel = pos === route.at;
-    st.tag.textContent = isSel ? (fx.on ? '→ NEXT EFFECT' : '→ OUTPUT') : skipped ? 'SKIPPED' : '';
-    st.tag.classList.toggle('strip__tag--ok', isSel && fx.on);
-    st.el.title = skipped ? 'LINE SEL is off: this effect is not in the signal path' : '';
+    const isSel = route.isSel(pos);
+    st.tag.textContent = skipped ? 'SKIPPED' : isSel ? (fx.on ? '→ NEXT EFFECT' : '→ OUTPUT') : '';
+    st.tag.classList.toggle('strip__tag--ok', !skipped && isSel && fx.on);
+    st.el.title = skipped ? 'A LINE SEL before it is off: this effect is not in the signal path' : '';
     for (const [i, knob] of st.knobs) {
       knob.set(fx.params[i] ?? 0);
       knob.setDisabled(locked);
     }
   });
   for (const b of el.querySelectorAll('.strip__add')) b.disabled = locked;
-  const routeKey = `${ed.key}|${route.cut}|${(patch?.effects ?? []).map((e) => +e.on).join('')}`;
+  const routeKey = `${ed.key}|${route.forks}|${(patch?.effects ?? []).map((e) => +e.on).join('')}`;
   if (routeKey !== ed.routeKey) { ed.routeKey = routeKey; drawBus(); }
 }
 
@@ -652,13 +671,15 @@ function drawBus() {
   svg.setAttribute('viewBox', `0 0 ${el.offsetWidth} ${TOP}`);
   svg.style.height = `${TOP}px`;
   const line = (d, cls = 'bus') => svg.append(s('path', { d, class: cls }));
-  const split = route.cut !== -1 ? xs[route.cut - 1] : null;
+  const [split, ...dead] = route.forks.map((pos) => xs[pos]);
   line(`M${xIn} ${Y} H${split ?? xOut}`);
   if (split != null) {
     line(`M${split} ${Y} H${xOut}`, 'bus bus--dead');
     line(`M${split} ${Y} V${LANE} H${xOut} V${Y}`, 'bus bus--by');
-    const t = s('text', { x: (split + xOut) / 2, y: LANE + 11, 'text-anchor': 'middle' });
-    t.textContent = 'LINE SEL OFF · DIRECT TO OUTPUT';
+    for (const x of dead) line(`M${x} ${Y} V${LANE + 1}`, 'bus bus--dead'); // later LINE SELs: no signal reaches them
+    const end = dead[0] ?? xOut;
+    const t = s('text', { x: (split + end) / 2, y: LANE + 11, 'text-anchor': 'middle' });
+    t.textContent = end - split > 230 ? 'LINE SEL OFF · DIRECT TO OUTPUT' : 'DIRECT TO OUTPUT';
     svg.append(t);
   }
   fx.forEach((e, pos) => {

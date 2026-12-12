@@ -46,6 +46,12 @@ function seedMemories() {
       chain.splice(1, 0, LINE_SEL);
       on.splice(1, 0, false);
     }
+    if (i === 13) { // two LINE SELECTORS: the first passes the signal on, the second sends it out
+      chain.splice(1, 0, LINE_SEL);
+      on.splice(1, 0, true);
+      chain.splice(3, 0, LINE_SEL);
+      on.splice(3, 0, false);
+    }
     // defaults from the effect map, nudged a little so patches differ
     const params = chain.map((id) => effectInfo(id).params.map((p) => {
       if (p.max < 4 || r() < 0.5) return p.def;

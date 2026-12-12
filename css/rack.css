@@ -459,6 +459,7 @@ ol { list-style: none; }
 .chain__route { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .chain__route path { fill: none; stroke: var(--olive); stroke-width: 2; filter: drop-shadow(0 0 3px rgba(126, 139, 85, 0.6)); }
 .chain__route .route-arrow { fill: var(--olive); stroke: none; }
+.chain__route .route-dead { stroke: rgba(176, 98, 63, 0.6); stroke-dasharray: 4 3; filter: none; }
 .chain__route text, .editor__bus text { font: 500 8.5px var(--f-mono); letter-spacing: 0.14em; fill: var(--olive-hi); }
 
 .wire { flex: 0 1 26px; min-width: 10px; height: 2px; background: var(--cream-faint); position: relative; }
