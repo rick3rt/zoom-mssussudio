@@ -349,6 +349,17 @@ ol { list-style: none; }
 .pager .key { min-width: 98px; }
 .pager .key.is-lit { border-color: #3d4429; }
 .pager .key.is-lit .key__label { color: var(--olive-hi); }
+/* page keys print their keyboard shortcut beside the label */
+.pager .key { display: grid; grid-template-columns: 1fr auto; align-content: space-between; align-items: end; column-gap: 8px; }
+.pager .key .lamp { grid-column: 1 / -1; }
+.key__kbd {
+  padding: 2px 4px 1px;
+  border: 1px solid var(--cream-faint);
+  border-radius: 2px;
+  font: 500 9px/1 var(--f-mono);
+  color: var(--cream-dim);
+}
+.pager .key.is-lit .key__kbd { color: var(--olive-hi); border-color: #3d4429; }
 
 /* ── U01 current memory ───────────────────────────────────────── */
 
@@ -562,6 +573,7 @@ button.slot:focus-visible { outline: 1px solid var(--olive-hi); outline-offset: 
   transition: transform 0.18s ease;
   user-select: none;
 }
+.strip.is-armed { border-color: var(--rust-hi); box-shadow: 0 0 0 1px var(--rust), inset 0 1px 0 rgba(255,255,255,0.04); }
 .strip.is-skipped { border-color: rgba(176, 98, 63, 0.55); border-style: dashed; }
 .strip.is-skipped::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
 .strip--empty {
@@ -834,6 +846,18 @@ button.slot:focus-visible { outline: 1px solid var(--olive-hi); outline-offset: 
 .restore { flex: none; margin-top: 0; }
 .util-col--side .log__lines { flex: 1; min-height: 60px; max-height: none; }
 .credits { line-height: 1.6; }
+
+/* utility: keyboard shortcuts */
+.shortcuts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 14px; align-items: baseline; }
+.shortcuts dt { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; font: 500 9.5px/1.35 var(--f-mono); letter-spacing: 0.1em; color: var(--cream-dim); }
+.shortcuts dd { font: 500 9.5px/1.35 var(--f-mono); letter-spacing: 0.1em; color: var(--cream-2); }
+.shortcuts kbd {
+  min-width: 18px; padding: 2px 4px 1px;
+  border: 1px solid var(--cream-faint); border-bottom-width: 2px; border-radius: 2px;
+  background: var(--c-850);
+  font: 500 9.5px/1 var(--f-mono); letter-spacing: 0.06em; text-align: center;
+  color: var(--cream);
+}
 
 .module {
   display: flex;

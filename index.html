@@ -49,10 +49,10 @@
         <span class="tools-sep"></span>
 
         <nav class="pager" role="tablist" aria-label="Page">
-          <button class="key" role="tab" id="tab-patch" data-page="patch" aria-controls="page-patch"><span class="lamp"></span><span class="key__label">PATCH</span></button>
-          <button class="key" role="tab" id="tab-build" data-page="build" aria-controls="page-patch"><span class="lamp"></span><span class="key__label">BUILD</span></button>
-          <button class="key" role="tab" id="tab-bank" data-page="bank" aria-controls="page-bank"><span class="lamp"></span><span class="key__label">BANK</span></button>
-          <button class="key" role="tab" id="tab-utility" data-page="utility" aria-controls="page-utility"><span class="lamp"></span><span class="key__label">UTILITY</span></button>
+          <button class="key" role="tab" id="tab-patch" data-page="patch" aria-keyshortcuts="1" title="Patch page · key 1" aria-controls="page-patch"><span class="lamp"></span><span class="key__label">PATCH</span><kbd class="key__kbd">1</kbd></button>
+          <button class="key" role="tab" id="tab-build" data-page="build" aria-keyshortcuts="2" title="Build page · key 2" aria-controls="page-patch"><span class="lamp"></span><span class="key__label">BUILD</span><kbd class="key__kbd">2</kbd></button>
+          <button class="key" role="tab" id="tab-bank" data-page="bank" aria-keyshortcuts="3" title="Bank page · key 3" aria-controls="page-bank"><span class="lamp"></span><span class="key__label">BANK</span><kbd class="key__kbd">3</kbd></button>
+          <button class="key" role="tab" id="tab-utility" data-page="utility" aria-keyshortcuts="4" title="Utility page · key 4" aria-controls="page-utility"><span class="lamp"></span><span class="key__label">UTILITY</span><kbd class="key__kbd">4</kbd></button>
         </nav>
       </div>
       <div class="ear"></div>
@@ -87,13 +87,13 @@
               </div>
 
               <div class="select-block">
-                <div class="encoder" id="encoder" tabindex="0" role="slider" aria-label="Select memory" title="Turn to pick a memory" aria-valuemin="1" aria-valuenow="1">
+                <div class="encoder" id="encoder" tabindex="0" role="slider" aria-label="Select memory" title="Turn to pick a memory · ↑ ↓ keys" aria-valuemin="1" aria-valuenow="1">
                   <svg class="encoder__ring" viewBox="0 0 120 120" aria-hidden="true"></svg>
                   <div class="encoder__knob"><div class="encoder__cap"><span class="encoder__mark"></span></div></div>
                 </div>
                 <div class="select-block__keys">
-                  <button class="key key--small" id="btn-prev" aria-label="Previous memory" title="Previous memory"><span class="lamp"></span><span class="key__label">◀ PREV</span></button>
-                  <button class="key key--small" id="btn-next" aria-label="Next memory" title="Next memory"><span class="lamp"></span><span class="key__label">NEXT ▶</span></button>
+                  <button class="key key--small" id="btn-prev" aria-label="Previous memory" aria-keyshortcuts="ArrowDown" title="Previous memory · ↓ key"><span class="lamp"></span><span class="key__label">◀ PREV</span></button>
+                  <button class="key key--small" id="btn-next" aria-label="Next memory" aria-keyshortcuts="ArrowUp" title="Next memory · ↑ key"><span class="lamp"></span><span class="key__label">NEXT ▶</span></button>
                 </div>
               </div>
 
@@ -222,6 +222,22 @@
                   </dl>
                 </div>
               </div>
+
+              <div class="face__head face__head--log">
+                <h2 class="face__label">KEYBOARD</h2>
+              </div>
+              <dl class="shortcuts" aria-label="Keyboard shortcuts">
+                <dt><kbd>1</kbd>–<kbd>4</kbd></dt><dd>PAGE · PATCH, BUILD, BANK, UTILITY</dd>
+                <dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>NEXT / PREVIOUS MEMORY</dd>
+                <dt><kbd>←</kbd><kbd>→</kbd></dt><dd>PREVIOUS / NEXT EFFECT ON THE PEDAL DISPLAY</dd>
+                <dt><kbd>SPACE</kbd></dt><dd>THAT EFFECT ON / OFF</dd>
+                <dt><kbd>DELETE</kbd></dt><dd>DELETE THAT EFFECT · PRESS TWICE</dd>
+                <dt><kbd>ENTER</kbd></dt><dd>SET THE PATCH NAME · ADD THE PICKED EFFECT</dd>
+                <dt><kbd>ESC</kbd></dt><dd>UNDO THE NAME · CLOSE A WINDOW</dd>
+                <dt>DOUBLE-CLICK</dt><dd>EFFECT = INFO AND KNOBS · KNOB = DEFAULT</dd>
+                <dt><kbd>SHIFT</kbd>+DRAG</dt><dd>KNOB IN FINE STEPS</dd>
+              </dl>
+              <p class="t t--faint">← → SPACE DELETE ON THE PATCH AND BUILD PAGES · KEYS ARE OFF WHILE TYPING OR WITH A WINDOW OPEN · A KNOB REACHED WITH TAB TAKES THE ARROWS</p>
 
               <div class="face__head face__head--log">
                 <h2 class="face__label">MIDI LOG</h2>

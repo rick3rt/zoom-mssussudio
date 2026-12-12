@@ -440,7 +440,7 @@ function renderChain(patch, linked) {
       h('div', { class: 'slot__top' }, h('span', { class: 'slot__no' }, pad(i + 1)), tag, h('i', { class: `led${e.on ? ' on' : ''}` })),
       h('div', { class: 'slot__name' }, e.name));
     setTip(slotEl, () => ({
-      ...effectTip(e.id, { name: e.name, foot: [state_, isShown && 'on the pedal display', clickable && 'click to show it on the pedal · double-click for its info'] }),
+      ...effectTip(e.id, { name: e.name, foot: [state_, isShown && 'on the pedal display', clickable && 'click (or ← →) to show it on the pedal · double-click for its info'] }),
       tone: skipped ? 'warn' : null,
     }));
     parts.push(slotEl);
@@ -498,8 +498,8 @@ function renderEditor() {
   $('editor-title').textContent = build ? 'PATCH BUILDER' : 'PATCH EDITOR';
   $('editor-index').textContent = build ? 'BUILDER' : 'EDITOR';
   $('editor-help').textContent = build
-    ? 'ADD = PICK FROM THE EFFECT LIBRARY · DELETE TWICE TO REMOVE · CLICK A HEADER = SHOW ON PEDAL · DRAG IT = MOVE'
-    : 'DRAG KNOB · SHIFT = FINE · DOUBLE-CLICK KNOB = DEFAULT · DOUBLE-CLICK EFFECT = INFO · CLICK A HEADER = SHOW ON PEDAL · DRAG IT = MOVE';
+    ? 'ADD = PICK FROM THE EFFECT LIBRARY · DELETE TWICE TO REMOVE · CLICK A HEADER OR ← → = SHOW ON PEDAL · DRAG IT = MOVE'
+    : 'DRAG KNOB · SHIFT = FINE · DOUBLE-CLICK KNOB = DEFAULT · DOUBLE-CLICK EFFECT = INFO · ← → = SHOW ON PEDAL · DRAG HEADER = MOVE';
   el.classList.toggle('is-build', build);
   renderDsp(build ? patch : null);
   $('editor-meta').textContent = !linked ? '· OFFLINE' : !patch ? '· NO PATCH'
@@ -532,6 +532,8 @@ function renderEditor() {
     }
   });
   for (const b of el.querySelectorAll('.strip__add')) b.disabled = locked;
+  if (armed.slot != null && !patch?.effects.some((e) => e.slot === armed.slot && e.id === armed.id)) disarmDelete();
+  paintArmed();
   syncFxInfo();
   const routeKey = `${ed.key}|${route.forks}|${(patch?.effects ?? []).map((e) => +e.on).join('')}`;
   if (routeKey !== ed.routeKey) { ed.routeKey = routeKey; drawBus(); }
@@ -605,7 +607,7 @@ function buildStrip(fx, pos) {
   },
     h('header', {
       class: 'strip__head',
-      title: 'Click to show this effect on the pedal · double-click for its info and knobs · drag sideways to move it',
+      title: 'Click (or ← →) to show this effect on the pedal · double-click for its info and knobs · drag sideways to move it',
       onpointerdown: (e) => startDrag(e, fx.slot),
       onclick: (e) => { if (!e.target.closest('.switch, .strip__del, .strip__help') && performance.now() - ed.dragEnd > 250) showEffect(fx.slot); },
     },
@@ -633,27 +635,43 @@ function paintSwitch(sw, on, disabled) {
   sw.disabled = disabled;
 }
 
-// DELETE under the on/off switch: the first click arms it, a second click
-// within 3 s deletes the effect.
+// DELETE asks twice: the first press (the strip's DELETE key or the Delete
+// key, for the effect on the pedal's display) arms it for 3 s, the second
+// deletes the effect.
+const armed = { slot: null, id: null, timer: 0 };
+function armDelete(slot, again) {
+  const fx = effectAt(slot);
+  if (!fx || !canEdit()) return;
+  if (armed.slot === slot) { disarmDelete(); deleteEffect(slot); return; }
+  disarmDelete();
+  armed.slot = slot;
+  armed.id = fx.id;
+  armed.timer = setTimeout(disarmDelete, 3000);
+  paintArmed();
+  setStatus(`DELETE ${fx.name}? · ${again}`);
+}
+function disarmDelete() {
+  if (armed.slot == null) return;
+  clearTimeout(armed.timer);
+  armed.slot = null;
+  paintArmed();
+}
+function paintArmed() {
+  for (const [slot, st] of ed.strips) {
+    const on = slot === armed.slot;
+    st.el.classList.toggle('is-armed', on);
+    if (!st.del) continue;
+    st.del.classList.toggle('is-armed', on);
+    st.del.querySelector('.key__label').textContent = on ? 'SURE?' : 'DELETE';
+  }
+}
+
 function deleteKey(fx) {
-  const label = h('span', { class: 'key__label' }, 'DELETE');
-  let timer = 0;
-  const disarm = () => { clearTimeout(timer); b.classList.remove('is-armed'); label.textContent = 'DELETE'; };
-  const b = h('button', {
+  return h('button', {
     class: 'key key--tiny key--warn strip__del', type: 'button', title: `Delete ${fx.name} from the patch (click twice)`,
-    onclick: () => {
-      if (!b.classList.contains('is-armed')) {
-        b.classList.add('is-armed');
-        label.textContent = 'SURE?';
-        timer = setTimeout(disarm, 3000);
-        return;
-      }
-      disarm();
-      deleteEffect(fx.slot);
-    },
-    onblur: disarm,
-  }, h('span', { class: 'lamp' }), label);
-  return b;
+    onclick: () => armDelete(fx.slot, 'CLICK SURE? TO DELETE'),
+    onblur: () => { if (armed.slot === fx.slot) disarmDelete(); },
+  }, h('span', { class: 'lamp' }), h('span', { class: 'key__label' }, 'DELETE'));
 }
 
 // Knobs are 60 px where the column has room. A column with more parameters
@@ -1498,6 +1516,77 @@ function renderAll() {
   updateControls();
 }
 
+// ── keyboard shortcuts ────────────────────────────────────────────────────
+// 1–4 = page · ↑ ↓ = next / previous memory · on the PATCH and BUILD pages:
+// ← → = previous / next effect on the pedal's display, Space = that effect
+// on / off, Delete = delete it (press twice). The UTILITY page lists them.
+// Off while typing, while a window is open, and with a modifier held (Alt+←
+// and Ctrl+1 stay the browser's). A knob or the encoder reached with Tab
+// keeps its own arrow keys, and a key reached with Tab keeps Space; a knob or
+// key that was only clicked does not, so the arrows never turn the last knob
+// you touched and Space never presses the last key you clicked.
+
+let tabbed = false; // focus got where it is with Tab, not with a click
+const isTyping = (el) => !!el && (el.isContentEditable || el.matches('textarea, select, input:not([readonly])'));
+const PRESSABLE = 'button, a[href], label, summary, [role="button"], [role="switch"], [role="tab"]';
+
+function stepMemory(dir) {
+  if (encoder.disabled) return;
+  encoder.step(dir); // turns the encoder: preview first, load once the key rests
+}
+
+function shownEffect() {
+  const patch = viewedPatch();
+  return patch?.effects.find((e) => e.slot === patch.editSlot) ?? null;
+}
+
+function stepEffect(dir) {
+  const patch = viewedPatch();
+  const fx = patch?.effects ?? [];
+  if (!fx.length || !canEdit()) return;
+  const at = fx.findIndex((e) => e.slot === patch.editSlot);
+  const next = at === -1 ? (dir > 0 ? 0 : fx.length - 1) : (at + dir + fx.length) % fx.length;
+  showEffect(fx[next].slot);
+}
+
+function toggleShown() {
+  const fx = shownEffect();
+  if (fx) toggleEffect(fx.slot);
+}
+
+function deleteShown() {
+  const fx = shownEffect();
+  if (fx) armDelete(fx.slot, 'PRESS DELETE AGAIN TO DELETE IT');
+}
+
+let spaceTaken = false; // the keyup of a Space we used must not press a key
+function onKey(e) {
+  if (e.key === 'Tab') { tabbed = true; return; }
+  if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.isComposing) return;
+  if (document.querySelector('dialog[open]')) return;
+  const el = document.activeElement;
+  if (isTyping(el)) return;
+  if (tabbed && e.key.startsWith('Arrow') && el?.getAttribute('role') === 'slider') return;
+  if (tabbed && e.key === ' ' && el?.matches(PRESSABLE)) return;
+  const editor = state.page === 'patch' || state.page === 'build';
+  const page = /^[1-9]$/.test(e.key) ? PAGES[e.key - 1] : null;
+  if (page) { if (!e.repeat) setPage(page); }
+  else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') stepMemory(e.key === 'ArrowUp' ? 1 : -1);
+  else if (editor && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) stepEffect(e.key === 'ArrowRight' ? 1 : -1);
+  else if (editor && e.key === ' ') { spaceTaken = true; if (!e.repeat) toggleShown(); }
+  else if (editor && (e.key === 'Delete' || e.key === 'Backspace')) { if (!e.repeat) deleteShown(); }
+  else return;
+  e.preventDefault();
+  e.stopPropagation(); // a clicked knob or encoder must not act on it as well
+}
+
+function onKeyUp(e) {
+  if (e.key !== ' ' || !spaceTaken) return;
+  spaceTaken = false;
+  e.preventDefault();
+  e.stopPropagation();
+}
+
 // ── wiring ────────────────────────────────────────────────────────────────
 
 function wireName() {
@@ -1559,6 +1648,10 @@ function init() {
   $('btn-log-clear').addEventListener('click', () => $('log').replaceChildren());
   for (const k of document.querySelectorAll('[data-page]')) k.addEventListener('click', () => setPage(k.dataset.page));
   wireName();
+  // capture: runs before a focused knob or the encoder sees the key
+  window.addEventListener('keydown', onKey, true);
+  window.addEventListener('keyup', onKeyUp, true);
+  window.addEventListener('pointerdown', () => { tabbed = false; }, true);
   // routing lines are measured from the layout: redraw when it changes (resize, page shown)
   new ResizeObserver(() => drawChainRoute()).observe($('chain'));
   new ResizeObserver(() => { fitKnobs(); drawBus(); }).observe($('editor'));
